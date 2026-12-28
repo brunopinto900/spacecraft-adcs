@@ -24,7 +24,7 @@ used to test, rather than assume, three standard claims: that a
 single-vector sensor's innovation is chi-squared with 3 degrees of freedom,
 that Mahalanobis gating dominates a simple Euclidean gate for fault
 detection, and that a single sensor can detect its own persistent
-miscalibration. All three turn out false under the conditions tested here.
+miscalibration. All three are shown false under the conditions tested here.
 \end{abstract}
 
 \section{Introduction}
@@ -39,14 +39,15 @@ reaction-wheel torque allocation -- and uses an isolated per-subsystem test
 suite to find where each layer's standard assumptions hold and where they do
 not.
 
-Three results carry the paper:
+This work makes three contributions:
 \begin{enumerate}
   \item A single-vector sensor's innovation has 2 real degrees of freedom,
     not the textbook 3, because its measurement matrix and its noise model
     share the same null direction.
   \item Mahalanobis gating, the theoretically correct fault-detection
     statistic, has a \emph{higher} false-rejection rate than a plain
-    Euclidean gate on the same disturbance.
+    Euclidean gate on the same disturbance, contradicting the expectation
+    that the statistically correct generalization performs better.
   \item A single sensor cannot detect its own constant bias; a second,
     independent sensor can, because the problem only becomes overdetermined
     with two.
@@ -104,7 +105,7 @@ equations: Appendix~\ref{app:mekf}.
 
 \textbf{Scenario.} A magnetic-torquer-bar (MTB) desaturation firing couples
 current into the magnetometer reading, corrupting the measurement for a
-short, time-localized window -- modeled after a real TRMM flight failure mode
+short, time-localized window -- modeled after a TRMM flight failure mode
 \cite{trmm}. Four filters see the same disturbance: no fault detection, a
 dynamic Euclidean-norm $3\sigma$ gate, a Mahalanobis-distance gate, and an
 NIS-driven soft (inflation) gate.
@@ -230,9 +231,9 @@ sub-degree error between transitions.
 
 \section{Conclusion}
 
-A from-scratch MEKF/reaction-wheel ADCS stack was used to test three
-standard assumptions against real simulated data, and found each one false
-under the tested conditions: single-vector NIS is $\chi^2(2)$ not $(3)$;
+A from-scratch MEKF/reaction-wheel ADCS stack tests three standard
+assumptions against simulated data; each is shown false under the tested
+conditions: single-vector NIS is $\chi^2(2)$ not $(3)$;
 Mahalanobis gating underperforms a Euclidean gate on this sensor's structure;
 and single-sensor NIS is structurally blind to persistent bias, while
 two-sensor redundancy restores it. Planned next steps: a
@@ -321,7 +322,7 @@ NIS-inflation soft gate.
 False-rejection rate outside the pulse: Euclidean 175/2081 (8.4\%);
 Mahalanobis 272/2081 (13.1\%). Both gates reject 6/6 pulse steps.
 
-\textbf{Why Mahalanobis loses.} $S^{-1}$ weights each direction of the
+\textbf{Why Mahalanobis underperforms.} $S^{-1}$ weights each direction of the
 innovation by its inverse variance. The direction where $S$ is smallest is
 along $\hat v$ itself -- exactly the direction $H$'s null space removes the
 state-estimate uncertainty's contribution to $S$, leaving only sensor noise
@@ -379,8 +380,9 @@ once they disagree. This is the overdetermined system becoming observable
 as non-vanishing steady-state residual on both channels, not just the
 biased one.
 
-\textbf{Not implemented here, proposed as the correct fix (what TRMM itself
-did): cross-calibration via the rotation-invariant dot product.} For any
+\textbf{Not implemented here, proposed as the correct fix (the fix TRMM
+implemented operationally): cross-calibration via the rotation-invariant
+dot product.} For any
 proper rotation, the angle between two measured vectors
 ($v_{B1}\cdot v_{B2}$) equals the angle between their known inertial
 references ($v_{N1}\cdot v_{N2}$), independent of attitude. A persistent

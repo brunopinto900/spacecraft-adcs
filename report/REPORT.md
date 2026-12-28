@@ -10,8 +10,8 @@ reaction-wheel pyramid converts the torque command into motion. The system is
 used to test, rather than assume, three standard claims: that a single-vector
 sensor's innovation is chi-squared with 3 degrees of freedom, that Mahalanobis
 gating dominates a simple Euclidean gate for fault detection, and that a
-single sensor can detect its own persistent miscalibration. All three turn
-out false under the conditions tested here.
+single sensor can detect its own persistent miscalibration. All three are
+shown false under the conditions tested here.
 
 ## 1. Introduction
 
@@ -25,15 +25,15 @@ reaction-wheel torque allocation -- and uses an isolated per-subsystem test
 suite to find where each layer's standard assumptions hold and where they do
 not.
 
-Three results carry the paper:
+This work makes three contributions:
 
 1. A single-vector sensor's innovation has 2 real degrees of freedom, not the
    textbook 3, because its measurement matrix and its noise model share the
    same null direction.
-2. Mahalanobis gating, which is the theoretically correct fault-detection
-   statistic, has a *higher* false-rejection rate than a plain Euclidean gate
-   on the same disturbance -- the "correct" generalization is not the better
-   one here.
+2. Mahalanobis gating, the theoretically correct fault-detection statistic,
+   has a *higher* false-rejection rate than a plain Euclidean gate on the same
+   disturbance, contradicting the expectation that the statistically correct
+   generalization performs better.
 3. A single sensor cannot detect its own constant bias; a second, independent
    sensor can, because the problem only becomes overdetermined with two.
 
@@ -78,7 +78,7 @@ equations: Appendix E.
 
 **Scenario.** A magnetic-torquer-bar (MTB) desaturation firing couples
 current into the magnetometer reading, corrupting the measurement for a
-short, time-localized window -- modeled after a real TRMM flight failure mode
+short, time-localized window -- modeled after a TRMM flight failure mode
 [3]. Four filters see the same disturbance: no fault detection, a dynamic
 Euclidean-norm 3-sigma gate, a Mahalanobis-distance gate, and an NIS-driven
 soft (inflation) gate.
@@ -177,9 +177,9 @@ reference and settles to sub-degree error between transitions.
 
 ## 6. Conclusion
 
-A from-scratch MEKF/reaction-wheel ADCS stack was used to test three
-standard assumptions against real simulated data, and found each one false
-under the tested conditions: single-vector NIS is chi-squared(2) not (3);
+A from-scratch MEKF/reaction-wheel ADCS stack tests three standard
+assumptions against simulated data; each is shown false under the tested
+conditions: single-vector NIS is chi-squared(2) not (3);
 Mahalanobis gating underperforms a Euclidean gate on this sensor's structure;
 and single-sensor NIS is structurally blind to persistent bias, while
 two-sensor redundancy restores it. Planned next steps:
@@ -266,7 +266,7 @@ every step), MTB with a Mahalanobis gate (`d^2 > chi2.ppf(0.9973, df=3) =
 **False-rejection rate outside the pulse:** Euclidean 175/2081 (8.4%);
 Mahalanobis 272/2081 (13.1%). Both gates reject 6/6 pulse steps.
 
-**Why Mahalanobis loses.** `S^-1` weights each direction of the innovation by
+**Why Mahalanobis underperforms.** `S^-1` weights each direction of the innovation by
 its inverse variance. The direction where `S` is smallest is along `v_hat`
 itself -- exactly the direction `H`'s null space removes the state-estimate
 uncertainty's contribution to `S`, leaving only the sensor noise `R`. Mahalanobis
@@ -297,8 +297,8 @@ NIS: flat at ~2.0 for every bias magnitude tested (2.000, 2.000, 2.000,
 2.001, 2.002 across the sweep) -- only the first few steps spike (NIS 86, 33,
 15, ... at a 20 deg bias) before decaying back to ~2 within ~20 steps, as the
 filter converges to absorb the bias into the attitude estimate. A constant
-rotation bias is indistinguishable from "the body really is rotated that
-much" to a filter with only one vector reference.
+rotation bias is indistinguishable, to a filter with only one vector
+reference, from a genuine attitude offset of the same magnitude.
 
 **With a second, independent, unbiased sensor** (sun sensor,
 `sigma_sun = 0.2 deg`) corrected sequentially each step, steady-state NIS
@@ -315,14 +315,14 @@ climbs monotonically with the bias on *both* channels:
 
 The unbiased sun sensor's own NIS rises because the filter's single attitude
 state must now compromise between what the (biased) magnetometer implies and
-what the (clean) sun sensor implies -- pulling the estimate toward the mag's
-biased reading pulls it away from where the sun sensor says it should be, so
-neither residual can be driven to zero simultaneously. This is the
-overdetermined system becoming observable as non-vanishing steady-state
+what the (clean) sun sensor implies: pulling the estimate toward the
+magnetometer's biased reading moves it away from the attitude the sun sensor
+indicates, so neither residual can be driven to zero simultaneously. This is
+the overdetermined system becoming observable as non-vanishing steady-state
 residual on both channels, not just the biased one.
 
-**Not implemented here, proposed as the correct fix (what TRMM itself did):
-cross-calibration via the rotation-invariant dot product.** For any proper
+**Not implemented here, proposed as the correct fix (the fix TRMM implemented
+operationally): cross-calibration via the rotation-invariant dot product.** For any proper
 rotation, the angle between two measured vectors (`v_B1 . v_B2`) equals the
 angle between their known inertial references (`v_N1 . v_N2`), independent of
 attitude. A persistent disagreement between these two angles -- rather than
