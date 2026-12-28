@@ -183,18 +183,6 @@ fixed in Appendix~\ref{app:rw}.
   \label{fig:pyramid}
 \end{figure}
 
-\textbf{Case study: a real mass/inertia mismatch.} The estimation
-subsystem's spacecraft model ($I_b = \mathrm{diag}(10, 5, 7.5)\ \mathrm{kg{\cdot}m^2}$)
-and the actuation subsystem's independently-developed wheel-sizing model
-(originally derived for a 2.6~kg CubeSat, $I \approx 0.00257\
-\mathrm{kg{\cdot}m^2}$ per axis) were never checked against each other before
-integration -- a $\sim$1900--3900$\times$ mismatch per axis. Integrating the
-two without fixing this produced near-total loss of control (mean attitude
-error 127$^\circ$, wheels pinned at maximum speed for most of the run). Both
-subsystems now share one inertia definition, and the wheels were re-sized for
-the real body (target momentum capacity 0.4~N$\cdot$m$\cdot$s, max torque
-25~mN$\cdot$m, max speed 6000~rpm). Full case study: Appendix~\ref{app:rw}.
-
 \section{Mission-Mode Integration Results}
 
 With the shared parameters in place, mission mode (orbit propagation, mode
@@ -402,7 +390,7 @@ attitude error directly. NIS-driven $R$-inflation would reduce the
 practical impact of the bias but not diagnose it: it perpetually down-weights
 the bad sensor without ever learning its actual offset.
 
-\section{Reaction-Wheel Allocation, Saturation, and the Mass/Inertia Case Study}
+\section{Reaction-Wheel Allocation and Saturation}
 \label{app:rw}
 
 \textbf{Allocation.} Given commanded body torque $u_{cmd}$,
@@ -432,34 +420,6 @@ as $w_i \mathrel{+}= (\tau_i^{actual}/J_{rw})\,dt$, clipped to $\pm w_{max}$.
 Actual body torque is $A_{misaligned}^T \tau^{actual}$, where
 $A_{misaligned}$ applies a fixed per-wheel alignment error ($10^\circ$ random
 tilt per axis, seeded for reproducibility).
-
-\textbf{Mass/inertia mismatch case study.} The estimation subsystem's
-spacecraft model, $I_b = \mathrm{diag}(10.0, 5.0, 7.5)\ \mathrm{kg{\cdot}m^2}$,
-and the actuation subsystem's independently-developed wheel-sizing model
-(derived for a 2.6~kg CubeSat, $I\approx0.00257\ \mathrm{kg{\cdot}m^2}$ per
-axis) were developed and tested in isolation, each passing its own tests,
-with no check that the two referred to the same physical body. Per-axis
-ratios: $10/0.00257\approx3891$, $5/0.00257\approx1946$,
-$7.5/0.00257\approx2918$ -- a $\sim$1900--3900$\times$ mismatch.
-
-Wiring the actuation subsystem's existing (CubeSat-sized) wheels into the
-estimation subsystem's (much larger) plant produced near-total loss of
-control: mean attitude error $127^\circ$, wheels pinned at maximum speed for
-nearly the entire run, actual delivered torque near zero.
-
-A single shared parameter file now defines $I_b$ once, used by both
-subsystems. Reaction-wheel sizing was re-grounded for the real body:
-$\tau_{max}=0.025\ \mathrm{N{\cdot}m}$, $\mathrm{RPM}_{max}=6000$
-($w_{max}=628.3\ \mathrm{rad/s}$), $H_{max}=0.4\ \mathrm{N{\cdot}m{\cdot}s}$
-target momentum capacity, $J_{rw}=H_{max}/w_{max}=6.37\times10^{-4}\
-\mathrm{kg{\cdot}m^2}$. Sanity check: a $90^\circ$ slew in $\sim$60~s at
-$I\sim10\ \mathrm{kg{\cdot}m^2}$ demands $\sim$0.26~N$\cdot$m$\cdot$s of
-momentum, comfortably under the 0.4~N$\cdot$m$\cdot$s budget. Controller
-timing was retuned accordingly ($T_{settle}$: 6~s~$\to$~30~s, $\zeta$:
-0.707~$\to$~0.9) -- the old settling time demanded far more torque than a
-reasonably-sized wheel can deliver at this inertia. Re-integrated, mission
-mode returns to the Section~V results: no lockup, wheels at $\leq$76\% of
-budget.
 
 \section{MEKF Formulation}
 \label{app:mekf}
