@@ -26,6 +26,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+RESULTS = os.path.join(HERE, "results")
+os.makedirs(RESULTS, exist_ok=True)
 sys.path.insert(0, os.path.join(HERE, "magnetometer"))
 
 
@@ -58,7 +60,7 @@ def plot_nis_consistency():
     ax.set_title("Single-vector-sensor NIS consistency: E[NIS]=2, not 3 (N=50 trials/test)")
     ax.legend(fontsize=9)
     fig.tight_layout()
-    fig.savefig(os.path.join(HERE, "nis_monte_carlo_consistency.png"), dpi=130)
+    fig.savefig(os.path.join(RESULTS, "nis_monte_carlo_consistency.png"), dpi=130)
     plt.close(fig)
 
 
@@ -82,7 +84,7 @@ def plot_mahalanobis_vs_euclidean():
     ax.set_ylabel("False-rejection rate outside the pulse [%]")
     ax.set_title("FDC gate comparison,\nsame MTB-contamination disturbance")
     fig.tight_layout()
-    fig.savefig(os.path.join(HERE, "mahalanobis_vs_euclidean_rejection.png"), dpi=130)
+    fig.savefig(os.path.join(RESULTS, "mahalanobis_vs_euclidean_rejection.png"), dpi=130)
     plt.close(fig)
 
 
@@ -104,7 +106,7 @@ def plot_persistent_bias_redundancy():
     ax.set_title("Persistent bias is invisible to one sensor, visible to two")
     ax.legend(fontsize=9)
     fig.tight_layout()
-    fig.savefig(os.path.join(HERE, "persistent_bias_redundancy.png"), dpi=130)
+    fig.savefig(os.path.join(RESULTS, "persistent_bias_redundancy.png"), dpi=130)
     plt.close(fig)
 
 

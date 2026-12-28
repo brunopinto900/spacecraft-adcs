@@ -179,7 +179,7 @@ def main():
     plt.title("Control torque norm -- control on true vs. estimated state")
     plt.xlabel("Time (s)"); plt.ylabel("||u|| (N.m)"); plt.legend(); plt.grid(True)
     plt.tight_layout()
-    plt.savefig("mekf_noise_attitude_control_comparison.png", dpi=120)
+    plt.savefig("results/mekf_noise_attitude_control_comparison.png", dpi=120)
 
     # Plot 2: physical pointing performance, trace(C_BR) using the TRUE attitude
     trace_BR_true = np.array([
@@ -197,7 +197,7 @@ def main():
     plt.title("trace(C_body @ C_ref^T) -- TRUE physical body-to-reference alignment")
     plt.xlabel("Time (s)"); plt.ylabel("trace(C_BR)"); plt.legend(); plt.grid(True)
     plt.tight_layout()
-    plt.savefig("mekf_trace_BR_physical_alignment.png", dpi=120)
+    plt.savefig("results/mekf_trace_BR_physical_alignment.png", dpi=120)
 
     # Plot 3: correlation check -- angle error vs control torque vs mission mode
     t = hist_est['time']
@@ -227,7 +227,7 @@ def main():
 
     ax1.set_title("True-vs-estimated attitude error vs. control torque and mission mode")
     fig.tight_layout()
-    fig.savefig("mekf_error_vs_control_mode_correlation.png", dpi=130)
+    fig.savefig("results/mekf_error_vs_control_mode_correlation.png", dpi=130)
 
     # Plot 4: reaction-wheel actuator layer -- commanded vs. actual delivered torque
     # (divergence = allocation saturation/misalignment actually biting), and wheel
@@ -255,7 +255,7 @@ def main():
     ax_w.set_title("Reaction wheel speeds")
     ax_w.set_xlabel("Time (s)"); ax_w.set_ylabel("wheel speed (rad/s)"); ax_w.legend(); ax_w.grid(True)
     fig.tight_layout()
-    fig.savefig("reaction_wheel_allocation_and_saturation.png", dpi=120)
+    fig.savefig("results/reaction_wheel_allocation_and_saturation.png", dpi=120)
 
     plt.show()
 

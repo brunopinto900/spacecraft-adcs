@@ -454,9 +454,9 @@ both at one rate. Motivated directly by an earlier single-rate `dt` sweep: max
 true-vs-estimated angle error dropped from 3.09° (`dt=1.0`) to 0.31° (`dt=0.1`), a real
 gyro-sampling/discretization effect, not noise.
 
-![Attitude error and control torque, true vs estimated](mekf_noise_attitude_control_comparison.png)
-![True physical body-to-reference alignment](mekf_trace_BR_physical_alignment.png)
-![Attitude error vs control torque vs mission mode](mekf_error_vs_control_mode_correlation.png)
+![Attitude error and control torque, true vs estimated](results/mekf_noise_attitude_control_comparison.png)
+![True physical body-to-reference alignment](results/mekf_trace_BR_physical_alignment.png)
+![Attitude error vs control torque vs mission mode](results/mekf_error_vs_control_mode_correlation.png)
 
 Mean quaternion angle error 0.18°, max 1.22° (at a normal mode-transition instant, nothing
 unexplained remaining). Control effort (`||u||`) was nearly identical whether the controller

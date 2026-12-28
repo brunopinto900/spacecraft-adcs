@@ -194,7 +194,7 @@ run_noisy([(np.array([d10, 0, 0]), 9.0), (np.array([0, d10, 0]), 9.0), (np.array
 
 
 def run_rate_case(segments, meas_period, sigma_g=1e-3, sigma_m=np.radians(0.5),
-                  dt=0.01, seed=0, plot_file="cov_trace_rate_case.png"):
+                  dt=0.01, seed=0, plot_file="results/cov_trace_rate_case.png"):
     """Gyro/prediction every dt; measurement update only every meas_period seconds.
     Plots trace(P) with a vertical line at each measurement arrival."""
     import matplotlib
@@ -417,7 +417,7 @@ for name, sensors in configs:
               % (i + 1, te, sb[0], sb[1], sb[2]))
 
 
-def plot_axis_std(histories, filename="covariance_axes.png"):
+def plot_axis_std(histories, filename="results/covariance_axes.png"):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -519,7 +519,7 @@ for e0 in (5.0, 40.0):
           % ((name,) + tuple(r["err"][idx]) + tuple(r["std"][idx]) + tuple(r["nees"][idx])))
 
 
-def plot_init(res, filename="bad_q0.png"):
+def plot_init(res, filename="results/bad_q0.png"):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt

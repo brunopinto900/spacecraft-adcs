@@ -16,7 +16,7 @@ sensor failure modes, and fault-detection design tradeoffs.
   found `E[NIS] = 2`, not the textbook `3`, for every clean single-vector-sensor
   filter here. Traced to the Kalman gain's exact-zero row on that axis.
 
-  <p align="center"><img src="nis_monte_carlo_consistency.png" alt="NIS Monte Carlo consistency" width="600"></p>
+  <p align="center"><img src="results/nis_monte_carlo_consistency.png" alt="NIS Monte Carlo consistency" width="600"></p>
 
 - **The "statistically correct" fault gate loses to the simple one.** Mahalanobis
   gating (properly weighted by `S⁻¹`) was tested against a plain Euclidean-norm
@@ -25,7 +25,7 @@ sensor failure modes, and fault-detection design tradeoffs.
   structurally uninformative axis. Re-deriving the correct degrees of freedom and
   projecting out the null axis both failed to close the gap.
 
-  <p align="center"><img src="mahalanobis_vs_euclidean_rejection.png" alt="Mahalanobis vs Euclidean FDC gate" width="500"></p>
+  <p align="center"><img src="results/mahalanobis_vs_euclidean_rejection.png" alt="Mahalanobis vs Euclidean FDC gate" width="500"></p>
 
 - **A single sensor can't detect its own persistent miscalibration.** A fixed
   magnetometer misalignment up to 40x the sensor noise left steady-state NIS
@@ -35,7 +35,7 @@ sensor failure modes, and fault-detection design tradeoffs.
   *both* channels: redundancy, not cleverer math on one channel, is what makes
   persistent bias observable at all.
 
-  <p align="center"><img src="persistent_bias_redundancy.png" alt="Persistent bias redundancy" width="600"></p>
+  <p align="center"><img src="results/persistent_bias_redundancy.png" alt="Persistent bias redundancy" width="600"></p>
 
 Full derivations, worked examples, and numbers: [`ATTITUDE_ESTIMATION_NOTES.md`](ATTITUDE_ESTIMATION_NOTES.md).
 
@@ -63,9 +63,9 @@ toggles, and the `RW_ENABLED` switch for reaction-wheel actuation.
 
 ## Tests
 
-`pytest -v` collects the automated unit tests (`test_*.py`): orbital-frame
+`pytest -v` collects the automated unit tests from `tests/`: orbital-frame
 orthonormality/continuity, Hill-frame axis definitions, angle wrapping,
-quaternion convention.
+quaternion convention. Generated plots and figures live in `results/`.
 
 The sensor failure-mode and fault-detection scripts (`*_test.py`, reversed
 naming -- not pytest tests) are standalone, run individually, e.g.
