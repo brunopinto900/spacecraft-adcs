@@ -88,6 +88,15 @@ A single shared parameter file defines the spacecraft inertia and the
 reaction-wheel momentum budget used by both the estimation/dynamics layer and
 the actuation layer (Section 5, Appendix D).
 
+**Verification approach.** Each subsystem is checked in isolation before
+being wired into the Section 5 integration run: the MEKF's Jacobians are
+checked against finite differences, closed-form rotation cases are checked
+against exact quaternion kinematics (Appendix E), and the filter's
+reported uncertainty is checked for consistency (NEES/NIS) rather than
+just its point estimate. Failure-mode scenarios (Appendices B, C, G) are
+modeled after a documented flight anomaly (TRMM's Kalman filter [3]) rather
+than invented.
+
 ### 2.1 Orbital Reference Frames
 
 Nadir-pointing mode is defined relative to the Hill (LVLH) frame, not
@@ -141,8 +150,9 @@ reason Mahalanobis underperforms here: Appendix B.
 
 ### 3.3 Case Study: Persistent Bias and Sensor Redundancy
 
-**Scenario.** A fixed magnetometer misalignment, up to 40x the sensor noise,
-is held constant while a single-sensor filter runs to steady state. The same
+**Scenario.** A fixed magnetometer misalignment, modeled after TRMM's
+uncorrected TAM-to-body alignment bug [3], up to 40x the sensor noise, is
+held constant while a single-sensor filter runs to steady state. The same
 scenario is then repeated with a second, independent, unbiased sensor (sun
 sensor) added.
 
@@ -286,8 +296,14 @@ established filter theory: a badly-wrong initial attitude always
 re-converges, but the filter's claimed uncertainty is badly wrong along the
 way unless the initial covariance matches the true error; and a consistent
 NIS does not imply a white innovation -- a fast unmodeled disturbance's
-correlation survives the correction loop largely unchanged. Planned next
-steps: a Monte Carlo NEES/NIS consistency sweep across all existing
+correlation survives the correction loop largely unchanged.
+
+**Scope.** The magnetic field model is a tilted-dipole approximation, not
+the full IGRF; the orbit is circular two-body Keplerian, without J2 or
+drag; reaction-wheel desaturation (momentum management) is not implemented.
+None of these affect the findings above, which are properties of the
+estimator and fault-detection logic, not of the environment model. Planned
+next steps: a Monte Carlo NEES/NIS consistency sweep across all existing
 failure-mode tests, and merging a separate magnetic-torquer-bar desaturation
 project into this stack.
 
@@ -635,6 +651,18 @@ shared `spacecraft_params.py` / `config.py` files:
 The attitude/rate gains are a standard second-order design (natural
 frequency set by a 120 s target time constant, `K` and `P` solved from
 `I_b` as shown), not independently hand-tuned per axis.
+
+**Noise-parameter sourcing.** `sigma_v` is derived from a Sensonor STIM300
+gyro's datasheet angle-random-walk spec (0.15 deg/sqrt(hr)); `sigma`
+(vector-sensor accuracy) from a CubeSpace Earth Horizon Sensor's 1 deg
+(3-sigma) spec. `TAU_MAX`/`W_RW_MAX`/`J_RW` are parametric sizing to a
+representative microsat-class reaction wheel (momentum capacity ~0.4
+N·m·s, comparable to commercial microsat wheel product lines), not a
+specific datasheet -- chosen so the wheel has enough margin for the
+inertia above (Appendix D), not reverse-engineered from the mismatch it
+replaced. The magnetic field model used elsewhere (Appendices B, C) is a
+tilted-dipole approximation (low-degree IGRF terms), not the full IGRF
+model; the orbit is circular two-body Keplerian, without J2 or drag.
 
 **Isolated case-study tests (Appendices B, C, F, G).** Each case study is a
 self-contained script with its own sensor noise model -- deliberately
