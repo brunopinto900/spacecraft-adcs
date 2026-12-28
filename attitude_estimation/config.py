@@ -1,4 +1,11 @@
+import os
+import sys
 import numpy as np
+
+# Spacecraft physical parameters (I_b) now live in the repo-root spacecraft_params.py,
+# shared with reaction_wheels/ -- see that file's docstring for why.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from spacecraft_params import I_b
 
 # ------------------------------
 # Planet and Orbit Parameters
@@ -36,10 +43,8 @@ ANG_DIFF_FOR_COMMUNICATIONS = 35  # Maximum allowable angular difference for sat
 # ------------------------------
 # Satellite Parameters
 # ------------------------------
-# Satellite's inertia matrix (I_b) is a 3x3 matrix that describes how the satellite resists rotational motion.
-# The values are given in units of kg*m^3.
-# Here we assume a simple diagonal inertia matrix, representing the principal moments of inertia about each axis.
-I_b = np.diag([10.0, 5.0, 7.5])  # Inertia matrix in kg*m^3 (diagonal form, for simplicity)
+# I_b (inertia matrix, kg*m^2) is imported from spacecraft_params.py above --
+# shared with reaction_wheels/ so both subprojects model the same body.
 
 # ------------------------------
 # Estimation (MEKF) Configuration
@@ -62,6 +67,18 @@ SIGMA_BIAS_RW = 1.45e-6         # gyro bias rate random walk [rad/s/sqrt(s)], fi
 SIGMA_SENSOR = (1.0 / 3.0) * np.pi / 180.0  # vector sensor accuracy [rad], used for noise AND the filter's R
 
 SIGMA_ATT0 = 0.1 * np.pi / 180.0  # filter's initial attitude uncertainty [rad]
+
+# ------------------------------
+# Reaction Wheel Actuation
+# ------------------------------
+# With RW_ENABLED=False, the controller's commanded torque is applied directly
+# (the original idealized-actuator behavior); with it True, the commanded torque
+# is allocated to the reaction_wheels/ pyramid (saturation + misalignment) before
+# being applied -- see mission_mode.py's control step.
+RW_ENABLED = True
+RW_FAULT_ENABLED = False         # optional: simulate a wheel failure during mission mode
+RW_FAULT_START = 1500.0          # [s] -- inside the SUN_MODE->NADIR_MODE slew window
+RW_FAULT_DURATION = 60.0         # [s]
 SIGMA_BIAS0 = 1e-3             # filter's initial bias uncertainty [rad/s]
 
 TRUE_GYRO_BIAS = np.array([0.0, 0.0, 0.0])  # true constant gyro bias [rad/s] -- nonzero only if DISTURBANCES_ENABLED

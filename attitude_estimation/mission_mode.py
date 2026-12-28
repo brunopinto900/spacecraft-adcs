@@ -1,3 +1,5 @@
+import os
+import sys
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -7,6 +9,22 @@ import matplotlib.animation as animation
 from animate3D import animate
 from config import * # Import the constants from config.py
 from mekf_vs_ekf import MEKFBias, A_of_q, quat_inv, quat_mul, angle_between_deg
+
+# Reaction-wheel actuator model, reused as-is from reaction_wheels/ (pure body-frame
+# torque allocation/saturation -- no attitude representation involved, so the two
+# subprojects' differing quaternion conventions don't matter here).
+# reaction_wheels/ has its OWN config.py, same module name as this file's already-
+# imported config.py -- a plain `from config import ...` here would silently
+# resolve to the cached attitude_estimation config instead, so load it explicitly
+# by file path.
+import importlib.util
+_RW_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "reaction_wheels")
+sys.path.insert(0, _RW_DIR)
+from reaction_wheels import addAlignmentErrors, update_reaction_wheels
+_spec = importlib.util.spec_from_file_location("reaction_wheels_config", os.path.join(_RW_DIR, "config.py"))
+_rw_config = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_rw_config)
+RW_AXES, TAU_MAX, W_RW_MAX, J_RW = _rw_config.RW_AXES, _rw_config.TAU_MAX, _rw_config.W_RW_MAX, _rw_config.J_RW
 
 
 
@@ -836,6 +854,8 @@ def run_simulation(use_estimate_for_control=True, seed=0):
     attitudeError_DCM_history= [MRP2DCM(sigma_BN)]
 
     control_history = [np.array([0,0,0])]
+    control_cmd_history = [np.array([0,0,0])]
+    w_rw_history = [np.zeros(4)]
     inertialPosLEO_history = [ inertialPosLEO ]
     inertialPosGEO_history = [ inertialPosGEO ]
 
@@ -854,7 +874,15 @@ def run_simulation(use_estimate_for_control=True, seed=0):
     DT_CTRL = dt
     steps_per_ctrl = max(1, round(DT_CTRL / DT_EST))
     u = np.array([0.0, 0.0, 0.0])
+    u_cmd = np.array([0.0, 0.0, 0.0])
     step_count = 0
+
+    # Reaction-wheel pyramid allocation (reused from reaction_wheels/, see
+    # mission_mode.py's import block). RW_ENABLED=False keeps the original
+    # idealized-actuator behavior (u = u_cmd directly) for comparison.
+    RW_axis_pinv = np.linalg.pinv(RW_AXES.T)
+    RW_axis_with_err = addAlignmentErrors(RW_AXES).T
+    w_rw = np.zeros(4)
 
     while(time < simTime):
 
@@ -916,8 +944,18 @@ def run_simulation(use_estimate_for_control=True, seed=0):
         if step_count % steps_per_ctrl == 0:
             P = np.max(I_b * (2/120))
             K = (P**2) / I_b[1, 1]
-            u = -K * attitudeError - P * angularVelError
+            u_cmd = -K * attitudeError - P * angularVelError
+
+            if RW_ENABLED:
+                tau_rw_cmd = np.clip(RW_axis_pinv @ u_cmd, -TAU_MAX, TAU_MAX)
+                rw_failure = RW_FAULT_ENABLED and (RW_FAULT_START <= time <= RW_FAULT_START + RW_FAULT_DURATION)
+                w_rw, tau_rw_actual = update_reaction_wheels(w_rw, tau_rw_cmd, J_RW, W_RW_MAX, DT_CTRL, rw_failure)
+                u = RW_axis_with_err @ tau_rw_actual
+            else:
+                u = u_cmd
         control_history.append(u)
+        control_cmd_history.append(u_cmd)
+        w_rw_history.append(w_rw.copy())
 
         # Propagate Spacecraft Dynamics
         x_t0 = np.hstack((sigma_BN, w_BN_B))
@@ -984,6 +1022,8 @@ def run_simulation(use_estimate_for_control=True, seed=0):
         'attitudeError': np.array(attitudeError_history),
         'angularVelError': np.array(angularVelError_history),
         'control': np.array(control_history),
+        'control_cmd': np.array(control_cmd_history),
+        'w_rw': np.array(w_rw_history),
         'reference_DCM': np.array(reference_attitude_DCM_history),
         'v_N': np.array(v_N_history),
         'v_B': np.array(v_B_history),
@@ -1001,10 +1041,13 @@ def save_log_csv(hist, path):
         'mode': hist['mode'],
     }
     for name in ['true_sigma', 'true_w', 'est_sigma', 'est_w', 'attitudeError',
-                 'angularVelError', 'control', 'v_N', 'v_B', 'inertialPosLEO']:
+                 'angularVelError', 'control', 'control_cmd', 'v_N', 'v_B', 'inertialPosLEO']:
         arr = hist[name]
         for i in range(3):
             cols['%s_%d' % (name, i)] = arr[:, i]
+    w_rw = hist['w_rw']
+    for i in range(4):
+        cols['w_rw_%d' % i] = w_rw[:, i]
     ref_dcm = hist['reference_DCM'].reshape(n, 9)
     for i in range(9):
         cols['reference_DCM_%d' % i] = ref_dcm[:, i]

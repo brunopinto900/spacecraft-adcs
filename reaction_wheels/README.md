@@ -1,6 +1,6 @@
 # Spacecraft Attitude Control with Reaction Wheels
 
-A comprehensive simulation of CubeSat attitude control using a pyramid configuration of reaction wheels. This project demonstrates cascaded attitude control, reaction wheel saturation handling, and fault tolerance.
+A comprehensive simulation of smallsat-class attitude control using a pyramid configuration of reaction wheels. This project demonstrates cascaded attitude control, reaction wheel saturation handling, and fault tolerance. Spacecraft mass/inertia and reaction-wheel sizing are shared with the `attitude_estimation/` subproject via the repo-root `spacecraft_params.py` -- see its docstring for why.
 
 ![Description of image](media/simulation_image.png)
 
@@ -87,9 +87,9 @@ python3 demo.py
 ```
 
 This will:
-1. Initialize a CubeSat with 4 reaction wheels in pyramid configuration
+1. Initialize a ~120kg-class spacecraft (I_b = diag([10, 5, 7.5]) kg·m²) with 4 reaction wheels in pyramid configuration
 2. Command a large angle maneuver (20° roll, 90° pitch, 60° yaw)
-3. Simulate a reaction wheel failure from t=2s to t=6s
+3. Simulate a reaction wheel failure from t=10s to t=25s
 4. Display real-time animation with telemetry plots
 
 ### Customizing the Simulation
@@ -178,11 +178,11 @@ RW4: [-1,-1,  1] / √3
 The simulation includes realistic wheel saturation:
 - **Speed saturation**: Wheels cannot exceed maximum RPM
 - **Torque saturation**: Individual wheel torques are limited
-- **Saturation logic**: When saturated, no acceleration torque is applied
+- **Saturation logic**: When saturated, torque that would accelerate the wheel further is blocked; torque that would decelerate it back down is still applied
 
 ### Fault Tolerance
 
-By default, RW #1 fails from t=2s to t=6s:
+By default, RW #1 fails from t=10s to t=25s:
 - Controller continues operating with 3 remaining wheels
 - Demonstrates pyramid configuration redundancy
 - Modify in `demo.py` to simulate different failure scenarios
@@ -196,10 +196,10 @@ Reaction wheel axes include realistic misalignment:
 
 ## Performance Metrics
 
-Typical performance with default parameters:
-- **Settling time**: ~6 seconds for 90° maneuver
-- **Overshoot**: Minimal (<5%) with critical damping
-- **Steady-state error**: <0.1°
+Typical performance with default parameters (120kg-class body, wheels sized for ~0.4 N·m·s momentum capacity, ~25 mN·m max torque):
+- **Settling time**: ~30 seconds for 90° maneuver (T_SETTLE=30s, ZETA=0.9)
+- **Wheel speed during fault window**: reaches ~97% of W_RW_MAX without locking up
+- **Torque clipping**: ~6% of steps hit TAU_MAX, without preventing convergence
 - **Fault recovery**: Maintains stability during single wheel failure
 
 ## Technical Details

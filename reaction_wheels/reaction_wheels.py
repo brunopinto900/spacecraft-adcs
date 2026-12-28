@@ -67,8 +67,15 @@ def update_reaction_wheels(w_rw, tau_rw_cmd, J_rw, w_rw_max, dt, failure=False):
         if np.abs(w_rw[i]) < w_rw_max:
             # Wheel can accelerate
             tau_rw_actual[i] = tau_rw_cmd[i]
+        elif np.sign(tau_rw_cmd[i]) != np.sign(w_rw[i]):
+            # Saturated, but the commanded torque would decelerate the wheel
+            # back down -- let it through. Zeroing it unconditionally (as this
+            # used to) permanently locks a wheel out once it saturates, even
+            # when the controller is asking it to slow down.
+            tau_rw_actual[i] = tau_rw_cmd[i]
         else:
-            # Wheel saturated, do not apply torque
+            # Saturated and still being pushed further in the same direction --
+            # no more torque available.
             tau_rw_actual[i] = 0
         
         if failure:

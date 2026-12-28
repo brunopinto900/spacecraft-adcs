@@ -4,6 +4,7 @@ log_control_on_truth.csv) and does all the true-vs-estimated attitude/control
 analysis and plotting. Kept separate from mission_mode.py so mission_mode.py's
 only job is to run the simulation loop and write data.
 """
+import os
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -100,8 +101,9 @@ def load_log(path):
     n = len(df)
     hist = {'time': df['time'].values, 'mode': df['mode'].values.astype(int)}
     for name in ['true_sigma', 'true_w', 'est_sigma', 'est_w', 'attitudeError',
-                 'angularVelError', 'control', 'v_N', 'v_B', 'inertialPosLEO']:
+                 'angularVelError', 'control', 'control_cmd', 'v_N', 'v_B', 'inertialPosLEO']:
         hist[name] = df[['%s_%d' % (name, i) for i in range(3)]].values
+    hist['w_rw'] = df[['w_rw_%d' % i for i in range(4)]].values
     hist['reference_DCM'] = df[['reference_DCM_%d' % i for i in range(9)]].values.reshape(n, 3, 3)
     return hist
 
@@ -226,6 +228,34 @@ def main():
     ax1.set_title("True-vs-estimated attitude error vs. control torque and mission mode")
     fig.tight_layout()
     fig.savefig("mekf_error_vs_control_mode_correlation.png", dpi=130)
+
+    # Plot 4: reaction-wheel actuator layer -- commanded vs. actual delivered torque
+    # (divergence = allocation saturation/misalignment actually biting), and wheel
+    # speed vs. the saturation limit (W_RW_MAX, imported the same way mission_mode.py
+    # does, so the line always matches whatever the sim actually ran with).
+    import importlib.util
+    _RW_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "reaction_wheels")
+    _spec = importlib.util.spec_from_file_location("reaction_wheels_config", os.path.join(_RW_DIR, "config.py"))
+    _rw_config = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(_rw_config)
+
+    fig, (ax_tau, ax_w) = plt.subplots(2, 1, figsize=(12, 8), sharex=True)
+    u_cmd_norm = np.linalg.norm(hist_est['control_cmd'], axis=1)
+    u_actual_norm = np.linalg.norm(hist_est['control'], axis=1)
+    ax_tau.plot(hist_est['time'], u_cmd_norm, label='||u_cmd|| (idealized, pre-allocation)')
+    ax_tau.plot(hist_est['time'], u_actual_norm, '--', label='||u|| (actual, post reaction-wheel allocation)')
+    ax_tau.set_title("Commanded vs. actual delivered torque -- reaction-wheel allocation effect")
+    ax_tau.set_ylabel("torque (N.m)"); ax_tau.legend(); ax_tau.grid(True)
+
+    w_rw = hist_est['w_rw']
+    for i in range(4):
+        ax_w.plot(hist_est['time'], w_rw[:, i], label='RW%d' % (i + 1))
+    ax_w.axhline(_rw_config.W_RW_MAX, color='k', linestyle=':', linewidth=0.8, label='W_RW_MAX')
+    ax_w.axhline(-_rw_config.W_RW_MAX, color='k', linestyle=':', linewidth=0.8)
+    ax_w.set_title("Reaction wheel speeds")
+    ax_w.set_xlabel("Time (s)"); ax_w.set_ylabel("wheel speed (rad/s)"); ax_w.legend(); ax_w.grid(True)
+    fig.tight_layout()
+    fig.savefig("reaction_wheel_allocation_and_saturation.png", dpi=120)
 
     plt.show()
 
