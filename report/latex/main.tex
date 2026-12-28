@@ -161,6 +161,15 @@ corrected against a vector measurement via the standard EKF gain, then reset
 by folding the corrected small-angle error back into the quaternion. Full
 equations: Appendix~\ref{app:mekf}.
 
+Each vector sensor's measurement is generated as $y = A(q_{true})\,v_N + n$,
+renormalized to a unit vector, where $v_N$ is the sensor's known inertial
+reference (Sun direction, Earth/nadir direction, or magnetic field
+direction) and $n$ is isotropic Gaussian noise sized to the sensor's
+accuracy (Appendix~\ref{app:params}). Renormalizing leaves only the
+tangential component of $n$ (Appendix~\ref{app:nis}), so the sensor's
+accuracy spec is directly the per-axis noise standard deviation used in
+both simulation and the filter's $R$.
+
 \subsection{Case Study: MTB Contamination and Fault Detection}
 \label{sec:mtb}
 
