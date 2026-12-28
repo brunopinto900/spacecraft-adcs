@@ -29,7 +29,7 @@ Two further consistency checks are carried through with the same rigor and
 reported alongside: whether the filter's own claimed uncertainty is
 trustworthy while it is recovering from a bad initial attitude, and whether
 a consistent NIS also implies a white innovation. Both confirm, rather than
-contradict, established filter-consistency practice -- included here as
+contradict, established filter-consistency practice, included here as
 depth, not as new claims.
 \end{abstract}
 
@@ -39,9 +39,9 @@ A spacecraft's attitude control cycle has three distinct problems: estimate
 the current attitude from noisy sensors, decide the correction needed to
 reach a commanded attitude, and actuate that correction through hardware with
 finite torque and speed limits. This work implements all three as one
-pipeline -- orbit propagation with mission-mode switching (sun-pointing /
+pipeline: orbit propagation with mission-mode switching (sun-pointing /
 nadir-pointing / comms-relay), MEKF-driven attitude estimation, and
-reaction-wheel torque allocation -- and uses an isolated per-subsystem test
+reaction-wheel torque allocation. It uses an isolated per-subsystem test
 suite to find where each layer's standard assumptions hold and where they do
 not.
 
@@ -65,7 +65,7 @@ badly-wrong initial attitude is always eventually recovered, but the
 filter's own claimed uncertainty is badly wrong along the way unless the
 initial covariance matches the true initial error (recovering and being
 consistent while recovering are different properties); and a consistent NIS
-does not imply a white innovation -- a fast unmodeled disturbance's
+does not imply a white innovation: a fast unmodeled disturbance's
 autocorrelation survives the correction loop essentially unchanged.
 
 Full derivations and detailed per-test numeric results are in the
@@ -103,7 +103,7 @@ Each control cycle closes a single estimation-control-actuation loop
   \item \textbf{Actuation.} Each wheel's torque is clipped by its own speed
     and torque limits, passed through a fixed per-wheel misalignment, and
     summed back into a body-frame torque that drives the rigid-body dynamics
-    the MEKF estimates from -- closing the loop.
+    the MEKF estimates from, closing the loop.
 \end{enumerate}
 
 A single shared parameter file defines the spacecraft inertia and the
@@ -183,7 +183,7 @@ both simulation and the filter's $R$.
 
 \textbf{Scenario.} A magnetic-torquer-bar (MTB) desaturation firing couples
 current into the magnetometer reading, corrupting the measurement for a
-short, time-localized window -- modeled after a TRMM flight failure mode
+short, time-localized window, modeled after a TRMM flight failure mode
 \cite{trmm}. Four filters see the same disturbance: no fault detection, a
 dynamic Euclidean-norm $3\sigma$ gate, a Mahalanobis-distance gate, and an
 NIS-driven soft (inflation) gate.
@@ -229,7 +229,7 @@ bias-vs-NIS table: Appendix~\ref{app:bias}.
 \label{sec:dropout}
 
 \textbf{Scenario.} The Earth/horizon sensor is blinded for a 1500~s window
-(the TRMM sun-interference failure mode \cite{trmm}) -- corrections are
+(the TRMM sun-interference failure mode \cite{trmm}); corrections are
 skipped, but \texttt{predict()} keeps running on gyro alone. Two spacecraft
 are compared: static (no axis is special) and commanded nadir-pointing,
 where $b_1$'s attitude error is only ever corrected indirectly, riding on
@@ -286,8 +286,8 @@ instantaneously the Sun line; with three sensors it stays uniformly small
 ($<0.1^\circ$) on all axes. (b) A wrong initial attitude is eventually
 recovered regardless of the initial covariance $P_0$, but a $P_0$ that
 understates the true initial error leaves the filter badly overconfident
-during the transient -- NEES reaches $\sim$6100 (vs.\ an expected $\sim$3)
-for a $40^\circ$ initial error assumed to be $0.5^\circ$ -- even though the
+during the transient: NEES reaches $\sim$6100 (vs.\ an expected $\sim$3)
+for a $40^\circ$ initial error assumed to be $0.5^\circ$, even though the
 true error still converges to $0.11^\circ$ by 27~s. Full tables:
 Appendix~\ref{app:consistency}.
 
@@ -299,7 +299,7 @@ $(1,-1,-1)$, $(-1,1,-1)$, $(-1,-1,1)$, each normalized) receive torque via
 the pseudoinverse allocation in Section~\ref{sec:architecture}. Each wheel's
 commanded torque is clipped to $\pm\tau_{max}$; once a wheel's speed
 saturates, torque that would push it further in the same direction is
-blocked, but torque that would decelerate it is still applied -- a real bug
+blocked, but torque that would decelerate it is still applied: a real bug
 in the original saturation logic (unconditional zeroing) is documented and
 fixed in Appendix~\ref{app:rw}.
 
@@ -307,7 +307,7 @@ fixed in Appendix~\ref{app:rw}.
   \centering
   \resizebox{0.7\linewidth}{!}{\input{figures/tikz/rw_pyramid.tex}}
   \caption{Reaction-wheel pyramid: 4 spin axes in the body frame, each of equal
-  magnitude $1/\sqrt{3}$ -- apparent length differs only because no single
+  magnitude $1/\sqrt{3}$; apparent length differs only because no single
   orthographic view projects 4 symmetric tetrahedral vectors to equal length.}
   \label{fig:pyramid}
 \end{figure}
@@ -378,7 +378,7 @@ restores it. Two further consistency checks confirm, rather than overturn,
 established filter theory: a badly-wrong initial attitude always
 re-converges, but the filter's claimed uncertainty is badly wrong along the
 way unless the initial covariance matches the true error; and a consistent
-NIS does not imply a white innovation -- a fast unmodeled disturbance's
+NIS does not imply a white innovation: a fast unmodeled disturbance's
 correlation survives the correction loop largely unchanged. Planned next
 steps: a Monte Carlo NEES/NIS consistency sweep across all existing
 failure-mode tests, and merging a separate magnetic-torquer-bar desaturation
@@ -411,7 +411,7 @@ $[\hat v \times]\hat v = \hat v \times \hat v = 0$ (Fig.~\ref{fig:nullspace}).
 \end{figure}
 
 The tangential noise model used throughout this project is
-$n = \eta \times \hat v$, $\eta$ small and isotropic -- by construction, $n$
+$n = \eta \times \hat v$, $\eta$ small and isotropic; by construction, $n$
 also has no component along $\hat v$. The innovation $y - \hat v_{pred}$
 therefore has an identically-zero component along $\hat v$ regardless of the
 filter's actual error, for any run, not just in expectation.
@@ -419,7 +419,7 @@ filter's actual error, for any run, not just in expectation.
 The innovation covariance $S = HPH^T + R$ inherits this structure: it is
 rank-deficient along $\hat v$ (noise-free limit) or has a strongly suppressed
 eigenvalue along it (with $R$'s own null-space contribution). The Kalman
-gain's row along $\hat v$ is correspondingly near-zero -- the filter cannot
+gain's row along $\hat v$ is correspondingly near-zero: the filter cannot
 and does not use the uninformative component of the innovation.
 
 NIS $d^2 = \mathrm{innovation}^T S^{-1} \mathrm{innovation}$, built from a
@@ -435,16 +435,16 @@ filter implementation.
 a consistent filter's innovation should also be serially uncorrelated. An
 onboard instrument disturbance (a 31~rpm conically-scanning instrument, one
 of the four tests pooled above) spins much faster than the 5~s correction
-period, so each correction samples a near-random phase of it -- in
+period, so each correction samples a near-random phase of it. In
 isolation, the raw disturbance's $b_2$-component autocorrelation is
 $\rho(\text{lag}=5\text{s})=-0.82$, strongly non-white. Run through the
 actual filter, the post-switch innovation's autocorrelation at lags 1--5
 (5--25~s) is $[-0.59,\,0.35,\,0.01,\,-0.35,\,0.60]$: the correction loop
-does not launder the correlation away -- it survives into the real residual
+does not launder the correlation away: it survives into the real residual
 as an oscillating pattern consistent with the fast spin aliasing against the
 slow sample rate.
 
-\section{Mahalanobis vs.\ Euclidean Gate -- Full Analysis}
+\section{Mahalanobis vs.\ Euclidean Gate, Full Analysis}
 \label{app:maha}
 
 \textbf{Setup.} The MTB contamination test injects a fixed-direction,
@@ -489,7 +489,7 @@ Mahalanobis 272/2081 (13.1\%). Both gates reject 6/6 pulse steps.
 
 \textbf{Why Mahalanobis underperforms.} $S^{-1}$ weights each direction of the
 innovation by its inverse variance. The direction where $S$ is smallest is
-along $\hat v$ itself -- exactly the direction $H$'s null space removes the
+along $\hat v$ itself: exactly the direction $H$'s null space removes the
 state-estimate uncertainty's contribution to $S$, leaving only sensor noise
 $R$. Mahalanobis amplifies ordinary noise on precisely this structurally
 uninformative axis, inflating $d^2$ on clean steps and over-triggering the
@@ -508,7 +508,7 @@ stays inflated, growing the next residual (and threshold) together.
 
 \textbf{Attempted fixes that did not close the gap.} Correcting the
 $\chi^2$ comparison to the true df=2 threshold (11.83 instead of 14.16) made
-false rejections \emph{worse} (291/2081) -- it only tightens the cutoff,
+false rejections \emph{worse} (291/2081): it only tightens the cutoff,
 without touching the per-axis $1/S$ weighting that causes the amplification.
 Projecting the innovation onto the 2 directions $H$ spans before computing
 $d^2$ helped slightly (282/2081) but still underperformed Euclidean's
@@ -521,7 +521,7 @@ freedom. Decision: keep the Euclidean gate for this sensor.
 A fixed magnetometer calibration bias is held constant from $t=0$, magnitude
 swept from $0^\circ$ to $20^\circ$ (up to $40\times$ the sensor noise,
 $\sigma_{mag}=0.5^\circ$). Single-sensor steady-state NIS: flat at
-$\sim$2.0 for every bias magnitude tested -- only the first few steps spike
+$\sim$2.0 for every bias magnitude tested; only the first few steps spike
 (NIS 86, 33, 15, \ldots at a $20^\circ$ bias) before decaying back to
 $\sim$2 within $\sim$20 steps, as the filter converges to absorb the bias
 into the attitude estimate.
@@ -549,7 +549,7 @@ $\sigma_{sun}=0.2^\circ$), steady-state NIS climbs monotonically with the
 bias on \emph{both} channels (Table~\ref{tab:bias-redundancy}). The unbiased
 sun sensor's own NIS rises because the filter's single attitude state must
 compromise between what the biased magnetometer implies and what the clean
-sun sensor implies -- neither residual can be driven to zero simultaneously
+sun sensor implies: neither residual can be driven to zero simultaneously
 once they disagree. This is the overdetermined system becoming observable
 as non-vanishing steady-state residual on both channels, not just the
 biased one.
@@ -560,8 +560,8 @@ dot product.} For any
 proper rotation, the angle between two measured vectors
 ($v_{B1}\cdot v_{B2}$) equals the angle between their known inertial
 references ($v_{N1}\cdot v_{N2}$), independent of attitude. A persistent
-disagreement between these two angles -- rather than between either sensor
-and the filter's own estimate -- isolates a sensor miscalibration from an
+disagreement between these two angles (rather than between either sensor
+and the filter's own estimate) isolates a sensor miscalibration from an
 attitude error directly. NIS-driven $R$-inflation would reduce the
 practical impact of the bias but not diagnose it: it perpetually down-weights
 the bad sensor without ever learning its actual offset.
@@ -590,7 +590,7 @@ torque $\tau_i$:
   \end{cases}
 \end{equation}
 The original logic zeroed $\tau_i^{actual}$ unconditionally once
-$|w_i| \geq w_{max}$, including decelerating torque -- a permanent lockout
+$|w_i| \geq w_{max}$, including decelerating torque: a permanent lockout
 once any wheel saturated. The middle branch is the fix. Wheel speed updates
 as $w_i \mathrel{+}= (\tau_i^{actual}/J_{rw})\,dt$, clipped to $\pm w_{max}$.
 Actual body torque is $A_{misaligned}^T \tau^{actual}$, where
@@ -601,7 +601,7 @@ tilt per axis, seeded for reproducibility).
 \label{app:mekf}
 
 State: attitude quaternion $q$ (propagated directly) plus a 6-element error
-state $x=[\delta\theta_{1:3}, \delta b_{1:3}]$ -- small-angle attitude error
+state $x=[\delta\theta_{1:3}, \delta b_{1:3}]$: small-angle attitude error
 and gyro bias error, both reset to zero after every correction
 (Fig.~\ref{fig:mekfflow}).
 
@@ -654,7 +654,7 @@ than a single direction.
 \textbf{Covariance-axis alignment.} With a single Sun-line correction, three
 9~s segments slew the spacecraft about $b_1$, $b_2$, then $b_3$ in turn. The
 worst-axis standard deviation tracks whichever body axis is instantaneously
-the Sun line -- exactly the null-space direction of
+the Sun line, exactly the null-space direction of
 Appendix~\ref{app:nis}, now visible directly in the propagated covariance.
 
 \begin{table}[t]
@@ -684,18 +684,19 @@ not just whether it eventually converges.
   \centering
   \caption{Bad-$q_0$ recovery: true error / NEES at 0.5/1.5/5/27~s}
   \label{tab:badq0}
-  \begin{tabular}{@{}p{0.46\linewidth}p{0.46\linewidth}@{}}
+  \scriptsize
+  \begin{tabular}{@{}p{0.38\linewidth}ll@{}}
     \toprule
-    Case & err [$^\circ$] / NEES \\
+    Case & err [$^\circ$] & NEES \\
     \midrule
     $5^\circ$ err, $P_0{=}0.5^\circ$ (mismatched) &
-      5.00/0.64/0.17/0.11 -- 99.3/13.6/4.2/2.8 \\
+      5.00/0.64/0.17/0.11 & 99.3/13.6/4.2/2.8 \\
     $5^\circ$ err, $P_0{=}15^\circ$ (matched) &
-      5.00/0.22/0.12/0.11 -- 0.1/2.9/3.0/2.8 \\
+      5.00/0.22/0.12/0.11 & 0.1/2.9/3.0/2.8 \\
     $40^\circ$ err, $P_0{=}0.5^\circ$ (mismatched) &
-      39.19/8.65/2.56/0.11 -- 6101.1/4199.4/732.5/2.8 \\
+      39.19/8.65/2.56/0.11 & 6101.1/4199.4/732.5/2.8 \\
     $40^\circ$ err, $P_0{=}120^\circ$ (matched) &
-      39.19/4.16/1.28/0.11 -- 0.1/1061.6/184.4/2.8 \\
+      39.19/4.16/1.28/0.11 & 0.1/1061.6/184.4/2.8 \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -707,7 +708,7 @@ produces NEES three orders of magnitude above the consistent value of
 $\sim$3, for several seconds, even though the underlying estimate is
 already improving.
 
-\section{Earth-Sensor Dropout -- Scenario Detail}
+\section{Earth-Sensor Dropout, Scenario Detail}
 \label{app:dropout}
 
 \texttt{mekf\_earth\_sensor\_dropout\_test.py} blinds the Earth/horizon
@@ -716,13 +717,13 @@ mode \cite{trmm}); \texttt{predict()} keeps running on gyro alone,
 \texttt{correct()} is simply skipped.
 
 Two spacecraft, same dropout window, same initial error: a static
-spacecraft ($\omega_{true}=0$, isotropic gyro-noise growth -- no axis is
+spacecraft ($\omega_{true}=0$, isotropic gyro-noise growth; no axis is
 structurally special) and a commanded nadir-pointing spacecraft, where
 $b_1$ is corrected only indirectly: nadir pointing only observes $b_2/b_3$
 directly, and $b_1$'s error is reduced solely through the cross-axis
 correlation that repeated $b_2$/$b_3$ corrections seed into $P$. A dropout
 does not just pause $b_1$'s correction like it pauses $b_2$/$b_3$ (which
-resume fully corrected the instant the sensor returns) -- it removes the
+resume fully corrected the instant the sensor returns); it removes the
 only mechanism available to correct $b_1$.
 
 \begin{table}[t]
@@ -789,7 +790,7 @@ $\sigma$ (vector-sensor accuracy) from a CubeSpace Earth Horizon Sensor's
 $1^\circ$ (3-$\sigma$) spec. $\tau_{max}$/$\omega_{max}$/$J_{rw}$ are
 parametric sizing to a representative microsat-class reaction wheel
 (momentum capacity $\sim0.4$~N$\cdot$m$\cdot$s, comparable to commercial
-microsat wheel product lines), not a specific datasheet -- chosen so the
+microsat wheel product lines), not a specific datasheet, chosen so the
 wheel has enough margin for the inertia above (Appendix~\ref{app:rw}), not
 reverse-engineered from the mismatch it replaced. The magnetic field model
 used elsewhere (Appendices~\ref{app:maha}, \ref{app:bias}) is a
@@ -798,7 +799,7 @@ model; the orbit is circular two-body Keplerian, without $J_2$ or drag.
 
 \textbf{Isolated case-study tests (Appendices~\ref{app:maha},
 \ref{app:bias}, \ref{app:consistency}, \ref{app:dropout}).} Each case study
-is a self-contained script with its own sensor noise model -- deliberately
+is a self-contained script with its own sensor noise model, deliberately
 simple and sensor-specific, not the mission-mode run's shared $Q$/$R$.
 Values differ across tests because each targets a different sensor and
 scenario, not from inconsistency:
