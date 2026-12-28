@@ -28,11 +28,14 @@ where each layer's assumptions break down.
 nadir-pointing, and comms-relay attitudes while the MEKF (faded/dashed axes)
 tracks the true attitude (solid axes) using only noisy sensor measurements.*
 
-The torque the controller computes in the animation above isn't applied as an
-idealized push -- it's allocated to an actual 4-wheel reaction-wheel pyramid,
-shown below running its own standalone maneuver demo:
+**Sensors modeled**: gyroscope (rate + random-walk bias), magnetometer, sun
+sensor, nadir/earth-horizon sensor, star tracker.
+**Actuators modeled**: 4-wheel reaction-wheel pyramid (torque/speed limits,
+per-wheel misalignment, fault injection).
 
-![Reaction wheel demo](media/simulation_image.png)
+The torque the controller computes in the animation above isn't applied as an
+idealized push -- it's allocated to that reaction-wheel pyramid, shown below
+running its own standalone maneuver demo:
 
 https://github.com/user-attachments/assets/a0694838-63f0-421e-96b8-87973ac42316
 
@@ -40,24 +43,29 @@ https://github.com/user-attachments/assets/a0694838-63f0-421e-96b8-87973ac42316
 above, isolated here with its own commanded maneuver and a mid-flight wheel
 failure.*
 
-## How the pieces connect
+## System Architecture
 
-- **Estimation -> control**: the MEKF's attitude estimate (quaternion, reduced
-  to an MRP error state) and bias-corrected rate feed a PD-style controller that
-  outputs a 3-axis torque command each control step.
-- **Control -> actuation**: that torque command is projected onto the 4 wheel
-  spin axes via the Moore-Penrose pseudoinverse of the pyramid geometry
-  (`pinv(RW_AXES.T)`), giving each wheel's commanded torque.
-- **Actuation -> plant**: each wheel's torque is clipped by its own speed/torque
-  limits (a saturated wheel still accepts torque that would spin it back down),
-  passed through a fixed per-wheel misalignment, and summed back into body-frame
-  torque that drives the rigid-body dynamics the MEKF is estimating from --
-  closing the loop.
-- **Shared ground truth**: `spacecraft_params.py` is the one place both the
-  plant's inertia and the reaction wheels' momentum budget are defined, so the
-  wheels are actually sized for the body they're driving (they weren't,
-  originally -- a ~2000-4000x inertia mismatch between the two subprojects had
-  to be found and fixed).
+Each control cycle closes a single estimation-control-actuation loop:
+
+1. **Estimation.** The MEKF propagates the attitude quaternion using
+   gyro-measured rate and a random-walk bias state, then corrects the estimate
+   against a vector-sensor measurement (nadir, sun, or star-tracker direction),
+   producing an attitude and rate estimate.
+2. **Control.** A PD law forms the attitude and rate error against the active
+   mission-mode reference (sun-pointing / nadir-pointing / comms-relay) and
+   outputs a commanded body torque, `u_cmd`.
+3. **Allocation.** `u_cmd` is distributed across the four reaction wheels via
+   the Moore-Penrose pseudoinverse of the pyramid geometry,
+   `τ_rw = pinv(A^T) · u_cmd`, where `A` is the 4×3 matrix of wheel spin axes.
+4. **Actuation.** Each wheel's torque is clipped by its own speed and torque
+   limits -- a saturated wheel still accepts torque that decelerates it --
+   passed through a fixed per-wheel misalignment, and summed back into a
+   body-frame torque that drives the rigid-body dynamics the MEKF estimates
+   from, closing the loop.
+
+`spacecraft_params.py` defines the inertia and reaction-wheel momentum budget
+shared by both the estimation/dynamics layer and the actuation layer, so steps
+1 and 3-4 act on a single consistent spacecraft model.
 
 ## Navigating the repo
 
