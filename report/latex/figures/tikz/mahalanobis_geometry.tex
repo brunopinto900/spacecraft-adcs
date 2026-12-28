@@ -1,0 +1,24 @@
+\begin{tikzpicture}[>=latex, thick, scale=1.2]
+  % axes
+  \draw[->, gray] (-2.3,0) -- (2.3,0) node[right, font=\scriptsize]{$\hat v$ (small $S$)};
+  \draw[->, gray] (0,-2.1) -- (0,2.1) node[above, font=\scriptsize]{tangential (large $S$)};
+
+  % S is anisotropic: large along the tangential (observable) directions,
+  % tiny along v_hat itself (H's null space removes P's contribution there,
+  % leaving only R) -- an ellipse, not a circle.
+  \draw[blue] (0,0) ellipse (0.35 and 1.5);
+  \node[blue, font=\scriptsize, anchor=east] at (-0.55,1.65) {Mahalanobis gate};
+  \node[blue, font=\scriptsize, anchor=east] at (-0.55,1.42) {($d^2$=const)};
+  \draw[blue, ->, >=stealth, shorten >=1pt] (-0.5,1.5) -- (-0.12,1.45);
+
+  % Euclidean gate: a circle, same radius in every direction
+  \draw[red] (0,0) circle (1.1);
+  \node[red, font=\scriptsize, anchor=west] at (0.85,-1.55) {Euclidean gate};
+  \draw[red, ->, >=stealth, shorten >=1pt] (0.85,-1.45) -- (0.78,-0.78);
+
+  % A noise sample that is well within the Euclidean circle but falls
+  % outside the thin Mahalanobis ellipse along the v_hat axis
+  \filldraw[black] (0.9,0.3) circle (2pt);
+  \node[font=\scriptsize, anchor=south west] at (-2.1,0.9) {ordinary noise sample};
+  \draw[black, ->, >=stealth, shorten >=2pt] (-1.4,0.9) -- (0.85,0.33);
+\end{tikzpicture}

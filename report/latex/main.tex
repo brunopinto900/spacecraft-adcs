@@ -56,6 +56,18 @@ This work makes three contributions:
 Full derivations and detailed per-test numeric results are in the
 appendices; the main body states what was tested and what was found.
 
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.85\linewidth]{figures/results/mission_mode_frame.png}
+  \caption{Mission-mode 3D animation, captured during the NADIR-mode slew that
+  follows the first mode switch (Section~\ref{sec:results}): Earth/nadir and
+  star-tracker sensor vectors (dashed), body axes $b_1,b_2,b_3$, and the
+  comms-relay satellite in GEO. Solid and faded/dashed body axes coincide
+  closely even during this large control-tracking transient, consistent with
+  the sub-degree \emph{estimation} error reported in Section~\ref{sec:results}.}
+  \label{fig:snapshot}
+\end{figure}
+
 \section{System Architecture}
 \label{sec:architecture}
 
@@ -180,11 +192,14 @@ fixed in Appendix~\ref{app:rw}.
 \begin{figure}[t]
   \centering
   \resizebox{0.7\linewidth}{!}{\input{figures/tikz/rw_pyramid.tex}}
-  \caption{Reaction-wheel pyramid: 4 spin axes in the body frame.}
+  \caption{Reaction-wheel pyramid: 4 spin axes in the body frame, each of equal
+  magnitude $1/\sqrt{3}$ -- apparent length differs only because no single
+  orthographic view projects 4 symmetric tetrahedral vectors to equal length.}
   \label{fig:pyramid}
 \end{figure}
 
 \section{Mission-Mode Integration Results}
+\label{sec:results}
 
 With the shared parameters in place, mission mode (orbit propagation, mode
 switching, MEKF-driven control, reaction-wheel actuation) was run for one
@@ -223,11 +238,20 @@ full orbit ($\sim$5492~s), controlling off the live MEKF estimate.
 \end{table}
 
 Large control-tracking transients coincide with mode-switch commands, not
-estimator failure. Reaction-wheel speed peaked at 480.1~rad/s (76\% of the
-628.3~rad/s budget, mean 201.4~rad/s); mean commanded torque norm was
-$3.10\times10^{-4}$~N$\cdot$m (max $6.50\times10^{-3}$). No wheel saturates to
-lockup; the controller tracks each mode-switch reference and settles to
-sub-degree error between transitions.
+estimator failure (Fig.~\ref{fig:timeline}). Reaction-wheel speed peaked at
+480.1~rad/s (76\% of the 628.3~rad/s budget, mean 201.4~rad/s); mean
+commanded torque norm was $3.10\times10^{-4}$~N$\cdot$m (max
+$6.50\times10^{-3}$). No wheel saturates to lockup; the controller tracks
+each mode-switch reference and settles to sub-degree error between
+transitions.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/results/mode_switch_timeline.png}
+  \caption{Mission-mode schedule over the run, with the real control-tracking-error
+  peak marked at each mode switch.}
+  \label{fig:timeline}
+\end{figure}
 
 \section{Conclusion}
 
@@ -256,7 +280,16 @@ A unit-vector measurement $y = \hat v + n$ (e.g., sun direction, nadir
 direction) has measurement sensitivity matrix $H = [\hat v \times]$ (the skew
 matrix of the reference direction) in the MEKF's attitude error state. $H$
 has rank 2: its null space is exactly the span of $\hat v$ itself, since
-$[\hat v \times]\hat v = \hat v \times \hat v = 0$.
+$[\hat v \times]\hat v = \hat v \times \hat v = 0$ (Fig.~\ref{fig:nullspace}).
+
+\begin{figure}[t]
+  \centering
+  \resizebox{0.6\linewidth}{!}{\input{figures/tikz/null_space_geometry.tex}}
+  \caption{A single-vector measurement's innovation space: 2 observable
+  (tangential) directions, 1 structurally null direction along $\hat v$
+  itself.}
+  \label{fig:nullspace}
+\end{figure}
 
 The tangential noise model used throughout this project is
 $n = \eta \times \hat v$, $\eta$ small and isotropic -- by construction, $n$
@@ -328,9 +361,18 @@ along $\hat v$ itself -- exactly the direction $H$'s null space removes the
 state-estimate uncertainty's contribution to $S$, leaving only sensor noise
 $R$. Mahalanobis amplifies ordinary noise on precisely this structurally
 uninformative axis, inflating $d^2$ on clean steps and over-triggering the
-gate. This is compounded by a feedback loop shared with the Euclidean gate: a
-false rejection skips the correction step, so $P$ stays inflated, growing
-the next residual (and threshold) together.
+gate (Fig.~\ref{fig:mahageom}). This is compounded by a feedback loop shared
+with the Euclidean gate: a false rejection skips the correction step, so $P$
+stays inflated, growing the next residual (and threshold) together.
+
+\begin{figure}[t]
+  \centering
+  \resizebox{0.7\linewidth}{!}{\input{figures/tikz/mahalanobis_geometry.tex}}
+  \caption{$S$ is anisotropic (thin along $\hat v$, wide tangentially): an
+  ordinary noise sample well inside the Euclidean circle can fall outside the
+  Mahalanobis ellipse's narrow axis.}
+  \label{fig:mahageom}
+\end{figure}
 
 \textbf{Attempted fixes that did not close the gap.} Correcting the
 $\chi^2$ comparison to the true df=2 threshold (11.83 instead of 14.16) made
@@ -428,7 +470,15 @@ tilt per axis, seeded for reproducibility).
 
 State: attitude quaternion $q$ (propagated directly) plus a 6-element error
 state $x=[\delta\theta_{1:3}, \delta b_{1:3}]$ -- small-angle attitude error
-and gyro bias error, both reset to zero after every correction.
+and gyro bias error, both reset to zero after every correction
+(Fig.~\ref{fig:mekfflow}).
+
+\begin{figure}[t]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/tikz/mekf_signal_flow.tex}}
+  \caption{MEKF propagate-update-reset cycle, one step per gyro sample.}
+  \label{fig:mekfflow}
+\end{figure}
 
 \textbf{Propagate} (gyro rate $\omega_{meas}$, current bias estimate $b$):
 \begin{align}
@@ -447,7 +497,10 @@ rad/step here) approximation of the exact rotation-bias coupling integral;
 $Q$ is the standard closed-form discretization for a 2-state
 (angle, rate-bias) random-walk pair \cite{cm}.
 
-\textbf{Correct} (vector measurement $y$, known inertial reference $v_N$):
+\textbf{Correct} (vector measurement $y$, known inertial reference $v_N$).
+$A(q)$ denotes the direction cosine matrix (rotation matrix) corresponding
+to quaternion $q$, mapping an inertial-frame vector to its body-frame
+representation:
 \begin{align}
   \hat v &= A(q)\,v_N \\
   H &= [\,[\hat v\times]\ \ 0\,] \\

@@ -1,0 +1,13 @@
+\begin{tikzpicture}[
+    block/.style={draw, rectangle, minimum height=0.9cm, minimum width=2.3cm, align=center, font=\small},
+    >=latex, thick
+  ]
+  \node[block] (prop) {Propagate\\$q,\ P$};
+  \node[block, right=1.3cm of prop] (upd) {Update\\(correct)};
+  \node[block, right=1.3cm of upd] (reset) {Reset\\$\delta\theta\to0$};
+
+  \draw[->] (prop) -- node[above, font=\scriptsize]{$\hat\omega,\,dt$} (upd);
+  \draw[->] (upd) -- node[above, font=\scriptsize]{$K(y-\hat v)$} (reset);
+  \draw[->] (reset.north) -- ++(0,0.7) -| node[above, font=\scriptsize, pos=0.25]{next gyro sample} (prop.north);
+  \node[below=0.15cm of upd, font=\scriptsize] {vector measurement $y$};
+\end{tikzpicture}

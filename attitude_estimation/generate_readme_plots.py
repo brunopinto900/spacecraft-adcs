@@ -14,6 +14,10 @@ actual test code (not synthetic illustration data):
    (climbing). Table transcribed from ATTITUDE_ESTIMATION_NOTES.md's
    "Adding a second, independent, unbiased sensor" section (not re-run here --
    no standalone script backs that scenario yet).
+4. mode_switch_timeline.png -- mission-mode's actual mode schedule
+   (log_control_on_estimate.csv) over the one-orbit run, with the real
+   control-tracking-error peak near each mode switch marked, supporting the
+   Section 5 claim that large transients coincide with mode switches.
 """
 import os
 import re
@@ -110,9 +114,52 @@ def plot_persistent_bias_redundancy():
     plt.close(fig)
 
 
+def plot_mode_switch_timeline():
+    import pandas as pd
+
+    log_path = os.path.join(HERE, "log_control_on_estimate.csv")
+    df = pd.read_csv(log_path, usecols=["time", "mode", "attitudeError_0", "attitudeError_1", "attitudeError_2"])
+    t = df["time"].values
+    mode = df["mode"].values
+    ae = df[["attitudeError_0", "attitudeError_1", "attitudeError_2"]].values
+    ang = np.degrees(4 * np.arctan(np.linalg.norm(ae, axis=1)))
+
+    labels = {0: "INIT", 1: "SUN", 2: "NADIR", 3: "COMMS"}
+    colors = {0: "#999999", 1: "#F1A208", 2: "#4C72B0", 3: "#55A868"}
+
+    switch_idx = np.where(np.diff(mode) != 0)[0]
+    bounds = [0] + [t[i + 1] for i in switch_idx] + [t[-1]]
+    segs = [mode[0]] + [mode[i + 1] for i in switch_idx]
+
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(8, 3.2), sharex=True,
+                                     gridspec_kw={"height_ratios": [1, 2.2]})
+    for lo, hi, m in zip(bounds[:-1], bounds[1:], segs):
+        ax1.axvspan(lo, hi, color=colors[m], alpha=0.85)
+        ax1.text((lo + hi) / 2, 0.5, labels[m], ha="center", va="center", fontsize=8)
+    ax1.set_yticks([])
+    ax1.set_ylim(0, 1)
+    ax1.set_title("Mission mode over one orbit, with control-tracking-error peaks at each switch")
+
+    ax2.plot(t, ang, lw=0.6, color="#333333")
+    for st in bounds[1:-1]:
+        window = (t >= st) & (t <= st + 300)
+        pk_t = t[window][np.argmax(ang[window])]
+        pk_v = ang[window].max()
+        ax2.plot(pk_t, pk_v, "o", color="crimson", ms=4)
+        ax2.annotate("%.0f deg" % pk_v, (pk_t, pk_v), textcoords="offset points",
+                     xytext=(4, 4), fontsize=7, color="crimson")
+        ax2.axvline(st, color="k", lw=0.5, ls=":")
+    ax2.set_xlabel("Time [s]")
+    ax2.set_ylabel("Control-tracking\nerror [deg]")
+    fig.tight_layout()
+    fig.savefig(os.path.join(RESULTS, "mode_switch_timeline.png"), dpi=130)
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     plot_nis_consistency()
     plot_mahalanobis_vs_euclidean()
     plot_persistent_bias_redundancy()
+    plot_mode_switch_timeline()
     print("wrote nis_monte_carlo_consistency.png, mahalanobis_vs_euclidean_rejection.png, "
-          "persistent_bias_redundancy.png")
+          "persistent_bias_redundancy.png, mode_switch_timeline.png")

@@ -40,6 +40,15 @@ This work makes three contributions:
 Full derivations and detailed per-test numeric results are in the appendices;
 the main body states what was tested and what was found.
 
+![Mission-mode snapshot](../attitude_estimation/results/mission_mode_frame.png)
+
+*Mission-mode 3D animation, captured during the NADIR-mode slew that follows
+the first mode switch (Section 5): Earth/nadir and star-tracker sensor
+vectors (dashed), body axes b1/b2/b3, and the comms-relay satellite in GEO.
+Solid and faded/dashed body axes coincide closely even during this large
+control-tracking transient, consistent with the sub-degree estimation error
+reported in Section 5.*
+
 ## 2. System Architecture
 
 Each control cycle closes a single estimation-control-actuation loop:
@@ -175,6 +184,11 @@ coincide with mode-switch commands, not estimator failure):
 No wheel saturates to lockup; the controller tracks each mode-switch
 reference and settles to sub-degree error between transitions.
 
+![Mode-switch timeline](../attitude_estimation/results/mode_switch_timeline.png)
+
+*Mission-mode schedule over the run, with the real control-tracking-error
+peak marked at each mode switch.*
+
 ## 6. Conclusion
 
 A from-scratch MEKF/reaction-wheel ADCS stack tests three standard
@@ -206,6 +220,11 @@ direction) has measurement sensitivity matrix `H = [v_hat x]` (the skew
 matrix of the reference direction) in the MEKF's attitude error state. `H`
 has rank 2: its null space is exactly the span of `v_hat` itself, since
 `[v_hat x] v_hat = v_hat x v_hat = 0`.
+
+![Single-vector null-space geometry](../attitude_estimation/results/null_space_geometry.png)
+
+*A single-vector measurement's innovation space: 2 observable (tangential)
+directions, 1 structurally null direction along v_hat itself.*
 
 The tangential noise model used throughout this project is `n = eta x
 v_hat`, `eta` small and isotropic -- by construction, `n` also has no
@@ -275,6 +294,12 @@ inflating `d^2` on clean steps and over-triggering the gate. This is
 compounded by a feedback loop shared with the Euclidean gate: a false
 rejection skips `correct()`, so `P` stays inflated, growing the next
 residual (and threshold) together.
+
+![Mahalanobis vs Euclidean gate geometry](../attitude_estimation/results/mahalanobis_geometry.png)
+
+*S is anisotropic (thin along v_hat, wide tangentially): an ordinary noise
+sample well inside the Euclidean circle can fall outside the Mahalanobis
+ellipse's narrow axis.*
 
 **Attempted fixes that did not close the gap.** Correcting the chi-squared
 comparison to the true df=2 threshold (11.83 instead of 14.16) made false
@@ -374,6 +399,10 @@ State: attitude quaternion `q` (propagated directly, not as an error state)
 plus a 6-element error state `x = [dtheta(3), db(3)]` -- small-angle attitude
 error and gyro bias error, both reset to zero after every correction.
 
+![MEKF signal flow](../attitude_estimation/results/mekf_signal_flow.png)
+
+*MEKF propagate-update-reset cycle, one step per gyro sample.*
+
 **Propagate** (gyro rate `w_meas`, current bias estimate `b`):
 
 ```
@@ -395,7 +424,9 @@ approximation of the exact rotation-bias coupling integral; `Q` is the
 standard closed-form discretization for a 2-state (angle, rate-bias)
 random-walk pair [1, Ch. 7].
 
-**Correct** (vector measurement `y`, known inertial reference `v_N`):
+**Correct** (vector measurement `y`, known inertial reference `v_N`). `A(q)`
+is the direction cosine matrix (rotation matrix) corresponding to quaternion
+`q`, mapping an inertial-frame vector to its body-frame representation:
 
 ```
 v_hat = A(q) @ v_N
