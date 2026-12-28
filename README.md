@@ -22,7 +22,7 @@ documented on its own, plus one integration point:
   single-vector observability limits, sensor failure modes (bias, dropout,
   disturbance, contamination), fault-detection gate comparisons, and Monte Carlo
   consistency testing. Run its own demo with `python3 attitude_estimation/mission_mode.py`.
-- **[`reaction_wheels/`](reaction_wheels/)** -- the actuation layer. Cascaded
+- **[`reaction_wheels/`](reaction_wheels/README.md)** -- the actuation layer. Cascaded
   quaternion attitude control, reaction wheel pyramid torque allocation,
   saturation handling, and a wheel-failure fault-tolerance demo. Deterministic,
   no estimation involved -- isolates the control law and actuator model on their
