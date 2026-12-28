@@ -17,6 +17,11 @@ The satellite’s reference attitudes are provided by Direction Cosine Matrices 
 <!-- TODO: replace with the user-attachments URL from uploading media/cubesat_sim.mp4 via the GitHub web editor, so it renders as an inline player -->
 [Watch the reaction wheel demo video](media/cubesat_sim.mp4)
 
+
+https://github.com/user-attachments/assets/a0694838-63f0-421e-96b8-87973ac42316
+
+
+
 ## Video of a 3D Simulation
 [Watch the video](https://raw.githubusercontent.com/brunopinto900/Spacecraft-Attitude-Control-System/main/media/mars_satellite_medium.mp4)
 
