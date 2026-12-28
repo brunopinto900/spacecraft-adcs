@@ -7,16 +7,17 @@ and tested as a closed loop: a Multiplicative Extended Kalman Filter (MEKF)
 estimates 3-axis attitude from gyro and vector-sensor measurements, a PD
 controller converts that estimate into a torque command, and a 4-wheel
 reaction-wheel pyramid converts the torque command into motion. The system is
-used to test, rather than assume, six standard claims about this kind of
-filter: that a single-vector sensor's innovation is chi-squared with 3
-degrees of freedom; that Mahalanobis gating dominates a simple Euclidean gate
-for fault detection; that a single sensor can detect its own persistent
-miscalibration; that a multiplicative and an additive quaternion EKF differ
-in accuracy; that a filter which eventually re-converges from a bad initial
-attitude is therefore consistent along the way; and that checking the
-innovation's magnitude (NIS) is enough to certify it well-behaved. All six
-are shown false, or false in the way usually assumed, under the conditions
-tested here.
+used to test, rather than assume, three claims about this kind of filter:
+that a single-vector sensor's innovation is chi-squared with 3 degrees of
+freedom, that Mahalanobis gating dominates a simple Euclidean gate for fault
+detection, and that a single sensor can detect its own persistent
+miscalibration. All three are shown false under the conditions tested here.
+Two further consistency checks are carried through with the same rigor and
+reported alongside: whether the filter's own claimed uncertainty is
+trustworthy while it is recovering from a bad initial attitude, and whether
+a consistent NIS also implies a white innovation. Both confirm, rather than
+contradict, established filter-consistency practice -- included here as
+depth, not as new claims.
 
 ## 1. Introduction
 
@@ -30,7 +31,7 @@ reaction-wheel torque allocation -- and uses an isolated per-subsystem test
 suite to find where each layer's standard assumptions hold and where they do
 not.
 
-This work makes six contributions:
+This work makes three primary contributions:
 
 1. A single-vector sensor's innovation has 2 real degrees of freedom, not the
    textbook 3, because its measurement matrix and its noise model share the
@@ -41,16 +42,15 @@ This work makes six contributions:
    generalization performs better.
 3. A single sensor cannot detect its own constant bias; a second, independent
    sensor can, because the problem only becomes overdetermined with two.
-4. A multiplicative and a naive additive EKF produce numerically identical
-   estimates at these noise levels; the MEKF's real advantage is structural
-   (a full-rank error covariance), not accuracy.
-5. A badly-wrong initial attitude is always eventually recovered, but the
-   filter's own claimed uncertainty is badly wrong along the way unless the
-   initial covariance matches the true initial error -- recovering and being
-   consistent while recovering are different properties.
-6. NIS (innovation magnitude) being correct does not imply the innovation is
-   white; a fast unmodeled disturbance's autocorrelation survives the
-   correction loop essentially unchanged.
+
+Two further results are included for depth rather than novelty, since both
+confirm established filter-consistency theory rather than contradict it:
+a badly-wrong initial attitude is always eventually recovered, but the
+filter's own claimed uncertainty is badly wrong along the way unless the
+initial covariance matches the true initial error (recovering and being
+consistent while recovering are different properties); and a consistent NIS
+does not imply a white innovation -- a fast unmodeled disturbance's
+autocorrelation survives the correction loop essentially unchanged.
 
 Full derivations and detailed per-test numeric results are in the appendices;
 the main body states what was tested and what was found.
@@ -170,7 +170,7 @@ corrections seed in `P`.
 during the dropout and converges evenly after reacquisition. The
 nadir-pointing spacecraft's b1 axis spikes far higher during the dropout and
 recovers much more slowly, because the dropout removes the only mechanism
-that was ever correcting it:
+available to correct it:
 
 ![Earth-sensor dropout](../attitude_estimation/results/mekf_earth_sensor_dropout.png)
 
@@ -180,7 +180,7 @@ that was ever correcting it:
 | +500 s | 0.74 / -2.86 / -0.28 | 2.90 / 0.01 / -0.03 |
 | End of run (t=5490s) | -0.03 / 0.94 / -0.04 | 0.49 / 0.09 / -0.04 |
 
-Full scenario setup: Appendix H.
+Full scenario setup: Appendix G.
 
 ### 3.5 NIS Consistency: E[NIS] = 2, Not 3
 
@@ -201,31 +201,14 @@ also be serially uncorrelated; Appendix A also tests this against a fast
 (31 rpm) unmodeled magnetic disturbance and finds the correlation is not
 removed by the correction loop.
 
-### 3.6 MEKF vs. Additive EKF
-
-**Scenario.** The same truth, gyro noise, and measurement noise are run
-through two filters side by side: the multiplicative EKF (MEKF) used
-throughout this project, and a naive additive EKF that keeps the quaternion
-itself (not a 3-parameter error state) as the filter's linear state.
-
-**Result.** At these noise levels the two are statistically
-indistinguishable -- final RMS attitude error, claimed uncertainty, and NEES
-all agree to 2-3 significant figures (e.g. Sun+mag+star: 0.113 deg RMS error
-for both, mean NEES 3.06 for both). The structural difference shows up in
-the covariance itself, not the estimate: the additive EKF's `P` is 4x4 but
-rank-3 (the unit-norm constraint removes one direction), so a synthetic
-jitter term is needed to keep it invertible; the MEKF's 3x3 error-state `P`
-is full-rank by construction, with no such workaround. Full Monte Carlo
-table: Appendix F.
-
-### 3.7 Consistency Under Model Error
+### 3.6 Consistency Under Model Error
 
 **Scenario.** Two checks on whether the filter's own uncertainty matches
 reality: (a) does the covariance ellipsoid's worst-case axis track the
 structural null space of Appendix A as the spacecraft maneuvers under a
 single-vector (Sun-only) correction, and (b) does the filter recover from a
-badly-wrong initial attitude, and does it know how wrong it is along the
-way.
+badly-wrong initial attitude, and is its reported uncertainty consistent
+with the true error while it does so.
 
 **Result.** (a) With Sun-only correction, the worst-axis standard deviation
 (~0.5-0.6 deg) rotates to track whichever body axis is instantaneously the
@@ -236,7 +219,7 @@ regardless of the initial covariance `P0`, but a `P0` that understates the
 true initial error leaves the filter badly overconfident during the
 transient -- NEES reaches ~6100 (vs. an expected ~3) for a 40 deg initial
 error assumed to be 0.5 deg -- even though the true error still converges to
-0.11 deg by 27 s. Full tables: Appendix G.
+0.11 deg by 27 s. Full tables: Appendix F.
 
 ## 4. Reaction-Wheel Actuation
 
@@ -293,21 +276,20 @@ peak marked at each mode switch.*
 
 ## 6. Conclusion
 
-A from-scratch MEKF/reaction-wheel ADCS stack tests six standard assumptions
-against simulated data; each is shown false, or false in the way usually
-assumed, under the tested conditions: single-vector NIS is chi-squared(2) not
-(3); Mahalanobis gating underperforms a Euclidean gate on this sensor's
-structure; single-sensor NIS is structurally blind to persistent bias, while
-two-sensor redundancy restores it; a multiplicative and an additive EKF are
-numerically equivalent here, with the MEKF's real advantage being a
-structurally full-rank covariance rather than accuracy; a badly-wrong initial
-attitude always re-converges, but the filter's claimed uncertainty is badly
-wrong along the way unless the initial covariance matches the true error; and
-a consistent NIS does not imply a white innovation -- a fast unmodeled
-disturbance's correlation survives the correction loop largely unchanged.
-Planned next steps: a Monte Carlo NEES/NIS consistency sweep across all
-existing failure-mode tests, and merging a separate magnetic-torquer-bar
-desaturation project into this stack.
+A from-scratch MEKF/reaction-wheel ADCS stack tests three standard
+assumptions against simulated data; each is shown false under the tested
+conditions: single-vector NIS is chi-squared(2) not (3); Mahalanobis gating
+underperforms a Euclidean gate on this sensor's structure; and single-sensor
+NIS is structurally blind to persistent bias, while two-sensor redundancy
+restores it. Two further consistency checks confirm, rather than overturn,
+established filter theory: a badly-wrong initial attitude always
+re-converges, but the filter's claimed uncertainty is badly wrong along the
+way unless the initial covariance matches the true error; and a consistent
+NIS does not imply a white innovation -- a fast unmodeled disturbance's
+correlation survives the correction loop largely unchanged. Planned next
+steps: a Monte Carlo NEES/NIS consistency sweep across all existing
+failure-mode tests, and merging a separate magnetic-torquer-bar desaturation
+project into this stack.
 
 ## References
 
@@ -349,7 +331,7 @@ cannot and does not use the uninformative component of the innovation.
 NIS `d^2 = innovation^T S^-1 innovation`, built from a quantity that only
 carries 2 real degrees of freedom, is therefore chi-squared(2) in
 expectation (`E[NIS] = 2`), not chi-squared(3). A 50-trial Monte Carlo
-check (Section 3.4) across four independent clean filters confirms this:
+check (Section 3.5) across four independent clean filters confirms this:
 mean NIS 1.992-1.997 per test, all within the chi-squared(2) 95% confidence
 bound for the pooled sample size, not within the chi-squared(3) bound.
 
@@ -566,40 +548,7 @@ A star-tracker (full-attitude) measurement uses `H = [I3, 0]` directly instead
 of a skew matrix, since it observes the complete attitude rather than a
 single direction.
 
-## Appendix F: MEKF vs. Additive EKF -- Full Comparison
-
-**Setup.** `mekf_vs_ekf.py` runs an additive EKF (linear state = the
-quaternion itself, `P` is 4x4) alongside the MEKF (linear state = 3-element
-attitude error, `P` is 3x3) on identical truth and noise draws, 50 Monte
-Carlo runs, three sensor configurations.
-
-The additive EKF's `P` is constrained to the quaternion unit sphere's
-tangent space, i.e. structurally rank-3 inside a 4x4 matrix; a `1e-8`
-diagonal jitter term is added purely to keep it numerically invertible. The
-MEKF's 3x3 `P` carries no such degeneracy.
-
-| Sensors | RMS err EKF [deg] | RMS err MEKF [deg] | sqrt(trP) EKF [deg] | sqrt(trP) MEKF [deg] | \|q_EKF - q_MEKF\| [deg] |
-|---|---|---|---|---|---|
-| Sun only | 0.330 | 0.330 | 0.599 | 0.599 | 0.0070 |
-| Sun + magnetometer | 0.299 | 0.299 | 0.281 | 0.281 | 0.0006 |
-| Sun + mag + star | 0.113 | 0.113 | 0.114 | 0.114 | 0.0001 |
-
-| Sensors | NEES EKF | NEES MEKF |
-|---|---|---|
-| Sun only | 1.98 | 1.98 |
-| Sun + magnetometer | 2.99 | 2.99 |
-| Sun + mag + star | 3.06 | 3.06 |
-
-The two filters agree to 3-4 significant figures on every metric: at these
-small-angle noise levels (sub-degree per step), the unit sphere's tangent
-plane is an excellent local approximation of the 3-parameter error state the
-MEKF uses explicitly, so the two formulations coincide numerically. The
-practical case for the MEKF is structural, not accuracy: a well-posed,
-full-rank covariance at any attitude, including the large initial errors in
-Appendix G, where the additive EKF's near-singular `P` would be far more
-exposed to the jitter hack's side effects.
-
-## Appendix G: Filter Consistency -- Covariance-Axis Alignment and Recovery from a Bad Initial Attitude
+## Appendix F: Filter Consistency -- Covariance-Axis Alignment and Recovery from a Bad Initial Attitude
 
 **Covariance-axis alignment.** With a single Sun-line correction, three 9 s
 segments slew the spacecraft about b1, b2, then b3 in turn. The worst-axis
@@ -637,7 +586,7 @@ initial error: an initial covariance that is too small produces NEES three
 orders of magnitude above the consistent value of ~3, for several seconds,
 even though the underlying estimate is already improving.
 
-## Appendix H: Earth-Sensor Dropout -- Scenario Detail
+## Appendix G: Earth-Sensor Dropout -- Scenario Detail
 
 `mekf_earth_sensor_dropout_test.py` blinds the Earth/horizon sensor for
 `t in [1000, 2500] s` (modeling TRMM's sun-interference failure mode [3]);
@@ -650,11 +599,56 @@ only indirectly: nadir pointing only observes b2/b3 directly, and b1's error
 is reduced solely through the cross-axis correlation that repeated b2/b3
 corrections seed into `P`. A dropout does not just pause b1's correction
 like it pauses b2/b3 (which resume fully corrected the instant the sensor
-returns) -- it removes the only mechanism that was ever going to fix b1.
+returns) -- it removes the only mechanism available to correct b1.
 
-The full time series (static top, nadir-pointing bottom) is Figure in
+The full time series (static top, nadir-pointing bottom) is the figure in
 Section 3.4; the table there reports attitude error at dropout end, 500 s
 after reacquisition, and end of run. The nadir-pointing b1 axis is still
 roughly 5x larger than b2/b3 at the end of the run, confirming the
 prediction that it recovers on a much slower timescale than the directly-
 observed axes.
+
+## Appendix H: Simulation Parameters and Noise Levels
+
+**Mission-mode integration run (Section 5).** All estimation, control, and
+actuation parameters used for the one-orbit closed-loop run, drawn from the
+shared `spacecraft_params.py` / `config.py` files:
+
+| Parameter | Value |
+|---|---|
+| Spacecraft inertia `I_b` | diag(10, 5, 7.5) kg·m^2 |
+| Orbit altitude / `mu` | 350 km / 398600.4418 km^3/s^2 |
+| Gyro angle random walk, `sigma_v` (MEKF Q) | 4.36e-5 rad/sqrt(s) |
+| Gyro bias rate random walk, `sigma_u` (MEKF Q) | 1.45e-6 rad/s/sqrt(s) |
+| Vector-sensor (Earth-horizon) accuracy, `sigma` (MEKF R) | 1/3 deg (1-sigma) |
+| Initial attitude uncertainty | 0.1 deg (1-sigma) |
+| Initial gyro-bias uncertainty | 1e-3 rad/s (1-sigma) |
+| Estimator/dynamics step, `DT_EST` | 0.1 s |
+| Control-law update period, `DT_CTRL` | 1.0 s |
+| Rate gain `P` (`max(I_b * 2/120)`) | 0.1667 |
+| Attitude gain `K` (`P^2 / I_b[1,1]`) | 5.556e-3 |
+| Reaction-wheel torque limit, `TAU_MAX` | 0.025 N·m |
+| Reaction-wheel speed limit, `W_RW_MAX` | 628.3 rad/s (6000 rpm) |
+| Reaction-wheel rotor inertia, `J_RW` | 6.37e-4 kg·m^2 |
+| Wheel momentum capacity | 0.4 N·m·s |
+
+The attitude/rate gains are a standard second-order design (natural
+frequency set by a 120 s target time constant, `K` and `P` solved from
+`I_b` as shown), not independently hand-tuned per axis.
+
+**Isolated case-study tests (Appendices B, C, F, G).** Each case study is a
+self-contained script with its own sensor noise model -- deliberately
+simple and sensor-specific, not the mission-mode run's shared Q/R. Values
+differ across tests because each targets a different sensor and scenario,
+not from inconsistency:
+
+| Test | Gyro `sigma_g` | Sensor noise (1-sigma) | predict / correct period |
+|---|---|---|---|
+| MTB contamination (App. B) | 1e-3 rad/sqrt(s) | magnetometer 0.5 deg | 5.0 s / 5.0 s |
+| Persistent bias (App. C) | 1e-3 rad/sqrt(s) | magnetometer 0.5 deg, sun 0.2 deg | 5.0 s / 5.0 s |
+| Filter consistency (App. F) | 1e-3 rad/sqrt(s) | sun 0.2 deg, magnetometer 1.0 deg, star 0.05 deg | 0.01 s / 1.0 s |
+| Earth-sensor dropout (App. G) | 1e-3 rad/sqrt(s) | Earth/nadir sensor 0.1 deg | 5.0 s / 5.0 s |
+
+All case-study filters use the same gyro noise (`sigma_g = 1e-3 rad/sqrt(s)`)
+and a measurement noise model `n = eta x v_hat` (Appendix A) with `eta`'s
+standard deviation set to the sensor accuracy above.
