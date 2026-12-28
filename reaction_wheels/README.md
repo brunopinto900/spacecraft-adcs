@@ -18,12 +18,9 @@ A comprehensive simulation of smallsat-class attitude control using a pyramid co
 
 ## Requirements
 
-```bash
-numpy
-matplotlib
-```
-
-Install dependencies:
+This subproject only needs `numpy` and `matplotlib` (the repo-wide install in
+the root README's `pip install` line also covers `pandas`/`scipy`, needed by
+`attitude_estimation/` but not here):
 ```bash
 pip install numpy matplotlib
 ```
@@ -94,24 +91,25 @@ This will:
 
 ### Customizing the Simulation
 
-Edit `config.py` to modify simulation parameters:
+Edit `config.py` to modify simulation parameters -- example edits, shown as
+default `->` changed:
 
 ```python
 # Change desired attitude
-ROLL_DESIRED = np.deg2rad(45)
-PITCH_DESIRED = np.deg2rad(30)
-YAW_DESIRED = np.deg2rad(60)
+ROLL_DESIRED = np.deg2rad(20)  -> np.deg2rad(45)
+PITCH_DESIRED = np.deg2rad(90) -> np.deg2rad(30)
+YAW_DESIRED = np.deg2rad(60)   -> np.deg2rad(60)
 
 # Adjust simulation duration
-T_TOTAL = 15  # seconds
+T_TOTAL = 60  -> 15  # seconds
 
 # Modify controller parameters
-T_SETTLE = 8.0  # settling time
-ZETA = 0.707    # damping ratio
+T_SETTLE = 30.0 -> 8.0    # settling time
+ZETA = 0.9      -> 0.707  # damping ratio
 
 # Change wheel limits
-TAU_MAX = 0.01   # maximum torque [N·m]
-W_RW_MAX = 1000  # maximum speed [rad/s]
+TAU_MAX = 0.025   -> 0.01   # maximum torque [N·m]
+W_RW_MAX = 628.3  -> 1000   # maximum speed [rad/s]
 ```
 
 ## Simulation Outputs
@@ -185,7 +183,7 @@ The simulation includes realistic wheel saturation:
 By default, RW #1 fails from t=10s to t=25s:
 - Controller continues operating with 3 remaining wheels
 - Demonstrates pyramid configuration redundancy
-- Modify in `demo.py` to simulate different failure scenarios
+- Modify `T_FAILURE`/`FAILURE_DURATION` in `config.py` to simulate different failure windows
 
 ### Alignment Errors
 
