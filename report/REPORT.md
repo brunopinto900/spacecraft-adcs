@@ -11,9 +11,7 @@ used to test, rather than assume, three standard claims: that a single-vector
 sensor's innovation is chi-squared with 3 degrees of freedom, that Mahalanobis
 gating dominates a simple Euclidean gate for fault detection, and that a
 single sensor can detect its own persistent miscalibration. All three turn
-out false under the conditions tested here. A separate, real engineering bug
--- a ~2000-4000x inertia mismatch between the estimation and actuation
-subsystems -- is found and fixed as part of integrating the two.
+out false under the conditions tested here.
 
 ## 1. Introduction
 
@@ -38,11 +36,6 @@ Three results carry the paper:
    one here.
 3. A single sensor cannot detect its own constant bias; a second, independent
    sensor can, because the problem only becomes overdetermined with two.
-
-A fourth, non-statistical result is reported as an engineering case study: a
-real ~2000-4000x inertia mismatch between the estimation subsystem's
-spacecraft model and the actuation subsystem's wheel-sizing model, found and
-fixed while integrating the two.
 
 Full derivations and detailed per-test numeric results are in the appendices;
 the main body states what was tested and what was found.
@@ -200,9 +193,7 @@ standard assumptions against real simulated data, and found each one false
 under the tested conditions: single-vector NIS is chi-squared(2) not (3);
 Mahalanobis gating underperforms a Euclidean gate on this sensor's structure;
 and single-sensor NIS is structurally blind to persistent bias, while
-two-sensor redundancy restores it. A real cross-subsystem inertia mismatch
-was found and fixed while integrating estimation and actuation, re-grounding
-reaction-wheel sizing to the actual spacecraft body. Planned next steps:
+two-sensor redundancy restores it. Planned next steps:
 a Monte Carlo NEES/NIS consistency sweep across all existing failure-mode
 tests, and merging a separate magnetic-torquer-bar desaturation project into
 this stack.
