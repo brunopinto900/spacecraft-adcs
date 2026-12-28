@@ -1,59 +1,57 @@
-# Spacecraft Attitude Control System
+# Attitude Estimation (MEKF)
 
-This repository contains a simulation of a satellite in low Earth orbit (LEO). It models the behavior of the satellite and includes functionality for computing orbital dynamics, satellite attitude, and visualizing the satellite's behavior in different operational modes.
+A Multiplicative Extended Kalman Filter estimating 3-axis spacecraft attitude
+from gyro and vector-sensor measurements (magnetometer, sun sensor, earth
+sensor, star tracker) -- with a full isolated-subsystem test suite covering
+single-vector observability limits, sensor failure modes, and fault-detection
+design tradeoffs.
 
-The satellite performs four main mission modes:
-- **Init Mode**: Startup/boot conditions before the first mode decision.
-- **Nadir Mode**: The satellite points toward the Earth (nadir pointing).
-- **Sun Mode**: The satellite points toward the Sun for solar energy collection.
-- **Comms Mode**: The satellite aligns to communicate with a relay satellite in Geostationary Earth Orbit (GEO).
+![Mission-mode animation](spacecraft_animation_smooth.gif)
 
-The satellite’s reference attitudes are provided by Direction Cosine Matrices (DCMs), and the attitudes are represented using Modified Rodrigues Parameters (MRP). The control law used for attitude stabilization is a Proportional-Derivative (PD) controller, which ensures precise tracking of the reference attitudes in all mission modes.
+## The MEKF, briefly
 
-## Video of a 3D Simulation
-[Watch the video](https://raw.githubusercontent.com/brunopinto900/Spacecraft-Attitude-Control-System/main/media/mars_satellite_medium.mp4)
+The filter tracks a quaternion for the full (large) attitude, and treats the
+*error* between true and estimated attitude as a small 3-vector (MRP) instead --
+well-behaved near zero, no normalization constraint to fight in the Kalman math.
+Each step: **propagate** the quaternion with gyro-measured rate (plus a
+random-walk bias state), **predict** the error covariance forward, **update**
+against a vector-sensor measurement (nadir, sun, or star-tracker direction) via
+the standard EKF gain, then **reset** -- fold the corrected small-angle error
+back into the quaternion before the next step.
 
+## Key findings
 
-## Features
-- **Orbital Mechanics**: Calculates orbital elements and transforms them between inertial and Hill frames.
-- **Satellite Attitude**: Computes and displays satellite attitude using Direction Cosine Matrices (DCM) and Modified Rodrigues Parameters (MRP).
-- **Mission Modes**: Allows switching between different operational modes (e.g., Sun-pointing, Nadir-pointing, etc.).
-- **Visualization**: Supports 2D/3D visualizations of the satellite’s behavior and attitude.
-- **Configurable Settings**: Easily configurable parameters for mission setup and visualization preferences.
+- **A single-vector sensor's innovation has 2 real degrees of freedom, not 3.**
+  `H = [v̂×]` has a null space exactly along `v̂`, coinciding with the measurement
+  noise model's own null direction -- a 200-trial Monte Carlo consistency check
+  found `E[NIS] = 2`, not the textbook `3`, for every clean single-vector-sensor
+  filter here. Traced to the Kalman gain's exact-zero row on that axis.
+- **The "statistically correct" fault gate loses to the simple one.** Mahalanobis
+  gating (properly weighted by `S⁻¹`) was tested against a plain Euclidean-norm
+  gate on the same disturbance -- Mahalanobis had a *higher* false-rejection rate
+  (272/2081 vs. 175/2081), because `S⁻¹` amplifies ordinary noise on the sensor's
+  structurally uninformative axis. Re-deriving the correct degrees of freedom and
+  projecting out the null axis both failed to close the gap.
+- **A single sensor can't detect its own persistent miscalibration.** A fixed
+  magnetometer misalignment up to 40x the sensor noise left steady-state NIS
+  completely flat (~2.0, same as perfect calibration) -- the filter just absorbs
+  a constant bias into the estimate instead of flagging it. A second,
+  independent sensor makes the same bias show up as cleanly growing NIS on
+  *both* channels: redundancy, not cleverer math on one channel, is what makes
+  persistent bias observable at all.
 
-## Tests
-This project includes a set of tests to ensure that the code works as expected. The tests cover the following functionality:
+Full derivations, worked examples, and numbers: [`ATTITUDE_ESTIMATION_NOTES.md`](ATTITUDE_ESTIMATION_NOTES.md).
 
-- **Orthonormality**: Verifies that the transformation matrices are orthogonal.
-- **Axes Definitions**: Validates the satellite's orientation in the Hill frame.
-- **Continuity**: Ensures the continuity of the transformation matrices over time.
-- **Inverse Transform**: Verifies that the inverse transformation produces correct results.
-- **Angular Rate**: Ensures that the angular rate is computed correctly for the satellite’s motion.
+## References
 
-## Running the Tests
-To run the tests, write in the terminal: "pytest -v"
+- Crassidis, J. L., & Markley, F. L. *Fundamentals of Spacecraft Attitude
+  Determination and Control*. Springer, 2014.
+- Andrews, S. F., Bilanow, S. "Recent Flight Results of the TRMM Kalman Filter."
+  NASA Goddard -- real-flight precedent for several failure modes and fixes
+  modeled here (TAM alignment bug, MTB contamination, residual-tolerance FDC).
 
-## Running the Script
-To run the main simulation script, execute the following command in the terminal: python3 mission_mode.py
-(or from the repo root: python3 main.py, a thin entry point that calls this)
+---
 
-## Configure Simulation
-The configuration file config.py contains key parameters for the simulation. These parameters control various aspects of the satellite's behavior, orbit, and visualizations. Here's a breakdown of each parameter:
-
-### Planet and Orbit Parameters
-
-- **R_planet**: Radius of the Planet (in kilometers). Default is 6378.137 km (Earth).
-- **h**: Altitude of the Low Earth Orbit (LEO) in kilometers. Default is 350 km.
-- **mu**: Gravitational parameter for the Planet (in km³/s²). Default is 398600.4418 km³/s² (Earth).
-- **r_LEO**: The total radius of the Low Earth Orbit (LEO), which is R_planet + h. Default is 6728.137 km (Earth).
-- **r_GEO**: The radius of the Geostationary Earth Orbit (GEO), which is 42164.0 km, used by the relay satellite in Comms Mode.
-
-### Display Settings
-
-These settings control how the simulation is visualized:
-
-- **PLOT_OFFLINE**: If set to True, plots offline data including satellite attitude, angular velocity error, attitude and angular velocity references, and control effort. Default is False. This mode disables interactive plotting and allows plotting in offline mode, such as for generating reports or analyzing results after the simulation runs.
-- **ANIM_3D**: If set to True, enables 3D animation of the satellite's behavior. Default is False.
-- **SHOW_ATTITUDE**: If set to True, shows the satellite’s attitude (its orientation or pointing direction). Default is True.
-
-#### Note: Only one visualization option can be True at any time. You should choose either ANIM_3D for 3D animation or SHOW_ATTITUDE for attitude visualization, but not both simultaneously. The visualization settings are mutually exclusive.
+See the [repo root README](../README.md) for how to run the mission-mode demo,
+and [`reaction_wheels/README.md`](../reaction_wheels/README.md) for the
+actuation layer this estimator drives.
