@@ -1,5 +1,11 @@
+import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
 import numpy as np
 import pytest
+
+from mission_mode import MRP2DCM, DCM2MRP, dcm2quat
 
 # -------------------------
 # Helpers (same as before)
@@ -13,14 +19,6 @@ def tilde_matrix(v):
         [v[2], 0.0, -v[0]],
         [-v[1], v[0], 0.0]
     ])
-
-def normalize_mrp(sigma):
-    """Return principal MRP set: if |sigma| > 1 use shadow set"""
-    sigma = np.asarray(sigma).astype(float).reshape(3)
-    s2 = np.dot(sigma, sigma)
-    if s2 > 1.0:
-        return -sigma / s2
-    return sigma
 
 def normalize_dcm(C):
     """Project C to nearest orthonormal rotation matrix using SVD (numerical stability)"""
@@ -58,87 +56,9 @@ def axis_angle_to_dcm(axis, angle):
     return np.eye(3) + np.sin(angle) * K + (1 - np.cos(angle)) * (K @ K)
 
 # -------------------------
-# Conversion functions (same as before)
-# -------------------------
-
-def MRP2DCM(sigma):
-    sigma = normalize_mrp(sigma)
-    sigma_squared = np.inner(sigma, sigma)
-    S = tilde_matrix(sigma)
-    DCM = np.eye(3) + (8 * (S @ S) - 4 * (1 - sigma_squared) * S) / (1 + sigma_squared)**2
-    return normalize_dcm(DCM)
-
-def MRP2DCM_(sigma):
-    sigma = normalize_mrp(sigma)
-    s2 = float(sigma @ sigma)
-    S = tilde_matrix(sigma)
-    C = np.eye(3) + (8 * (S @ S) - 4 * (1 - s2) * S) / (1 + s2)**2
-    return normalize_dcm(C)
-
-def dcm2quat(C):
-    C = np.asarray(C).reshape(3, 3)
-    tr = np.trace(C)
-    if tr > 0:
-        S = np.sqrt(tr + 1.0) * 2.0
-        q0 = 0.25 * S
-        q1 = (C[2, 1] - C[1, 2]) / S
-        q2 = (C[0, 2] - C[2, 0]) / S
-        q3 = (C[1, 0] - C[0, 1]) / S
-    else:
-        if (C[0, 0] > C[1, 1]) and (C[0, 0] > C[2, 2]):
-            S = np.sqrt(1.0 + C[0, 0] - C[1, 1] - C[2, 2]) * 2.0
-            q0 = (C[2, 1] - C[1, 2]) / S
-            q1 = 0.25 * S
-            q2 = (C[0, 1] + C[1, 0]) / S
-            q3 = (C[0, 2] + C[2, 0]) / S
-        elif C[1, 1] > C[2, 2]:
-            S = np.sqrt(1.0 + C[1, 1] - C[0, 0] - C[2, 2]) * 2.0
-            q0 = (C[0, 2] - C[2, 0]) / S
-            q1 = (C[0, 1] + C[1, 0]) / S
-            q2 = 0.25 * S
-            q3 = (C[1, 2] + C[2, 1]) / S
-        else:
-            S = np.sqrt(1.0 + C[2, 2] - C[0, 0] - C[1, 1]) * 2.0
-            q0 = (C[1, 0] - C[0, 1]) / S
-            q1 = (C[0, 2] + C[2, 0]) / S
-            q2 = (C[1, 2] + C[2, 1]) / S
-            q3 = 0.25 * S
-
-    q = np.array([q0, q1, q2, q3])
-    if q[0] < 0:
-        q = -q
-    q /= np.linalg.norm(q)
-    return q
-
-def DCM2MRP(matrix):
-    C = np.asarray(matrix).reshape(3, 3)
-    C = normalize_dcm(C)
-    trace = np.trace(C)
-    zeta = np.sqrt(max(trace + 1.0, 0.0))
-    denom = (zeta**2 + 2.0 * zeta)
-    if denom < 1e-16:
-        diag = np.diag(C)
-        k = int(np.argmax(diag))
-        sigma = np.zeros(3)
-        sigma[k] = np.sqrt(max((diag[k] + 1.0) / 2.0, 0.0))
-        return normalize_mrp(sigma)
-    s1 = (C[1, 2] - C[2, 1]) / denom
-    s2 = (C[2, 0] - C[0, 2]) / denom
-    s3 = (C[0, 1] - C[1, 0]) / denom
-    sigma = np.array([s1, s2, s3])
-    return normalize_mrp(sigma)
-
-def DCM2MRP_(C):
-    C = np.asarray(C).reshape(3, 3)
-    b = dcm2quat(C)
-    if abs(1.0 + b[0]) < 1e-12:
-        return DCM2MRP(C)
-    q = np.zeros(3)
-    q[0] = b[1] / (1.0 + b[0])
-    q[1] = b[2] / (1.0 + b[0])
-    q[2] = b[3] / (1.0 + b[0])
-    return normalize_mrp(q)
-
+# MRP2DCM, DCM2MRP, dcm2quat come from mission_mode.py -- this file used to
+# carry its own independent copies, which had silently diverged (missing the
+# 180deg-singularity fix) and failed on arbitrary-axis 180deg rotations.
 # -------------------------
 # Test functions (converted to pytest)
 # -------------------------
@@ -190,7 +110,7 @@ def test_dcm_quat_mrp_consistency(num_samples=200):
         C = quaternion_to_dcm(q)
         C = normalize_dcm(C)
         q_from_C = dcm2quat(C)
-        sigma_from_C = DCM2MRP_(C)
+        sigma_from_C = DCM2MRP(C)
         C_back = MRP2DCM(sigma_from_C)
         assert approx_equal(C, C_back, tol=5e-10)  # Should match original C
 
