@@ -42,6 +42,22 @@ back into the quaternion before the next step.
 
 Full derivations, worked examples, and numbers: [`ATTITUDE_ESTIMATION_NOTES.md`](ATTITUDE_ESTIMATION_NOTES.md).
 
+## How to Run
+
+```bash
+python3 mission_mode.py   # standalone (or `python3 main.py` from the repo root)
+pytest -v                 # test suite
+```
+
+`config.py` controls orbit parameters, mission-mode thresholds, noise/disturbance
+toggles, and the `RW_ENABLED` switch for reaction-wheel actuation.
+
+## Tests
+
+Isolated-subsystem tests per sensor and failure mode: single-vector
+observability, bias/dropout/disturbance/contamination injection,
+fault-detection gate comparisons, and Monte Carlo NIS consistency checks.
+
 ## References
 
 - Crassidis, J. L., & Markley, F. L. *Fundamentals of Spacecraft Attitude

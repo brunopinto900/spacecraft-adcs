@@ -1,75 +1,79 @@
-# Spacecraft Attitude Control System
+# Spacecraft ADCS
 
-This repository contains a simulation of a satellite in low Earth orbit (LEO). It models the behavior of the satellite and includes functionality for computing orbital dynamics, satellite attitude, and visualizing the satellite's behavior in different operational modes.
-
-The satellite performs four main mission modes:
-- **Init Mode**: Startup/boot conditions before the first mode decision.
-- **Nadir Mode**: The satellite points toward the Earth (nadir pointing).
-- **Sun Mode**: The satellite points toward the Sun for solar energy collection.
-- **Comms Mode**: The satellite aligns to communicate with a relay satellite in Geostationary Earth Orbit (GEO).
-
-The satellite’s reference attitudes are provided by Direction Cosine Matrices (DCMs), and the attitudes are represented using Modified Rodrigues Parameters (MRP). The control law used for attitude stabilization is a Proportional-Derivative (PD) controller, which ensures precise tracking of the reference attitudes in all mission modes.
+A from-scratch spacecraft Attitude Determination and Control System: orbit
+propagation with mission-mode switching, closed-loop attitude estimation
+(MEKF), and reaction-wheel actuation -- three layers, wired together end to end.
 
 ![Mission-mode animation](attitude_estimation/spacecraft_animation_smooth.gif)
 
 ![Reaction wheel demo](media/simulation_image.png)
 
-<!-- TODO: replace with the user-attachments URL from uploading media/cubesat_sim.mp4 via the GitHub web editor, so it renders as an inline player -->
-[Watch the reaction wheel demo video](media/cubesat_sim.mp4)
-
-
 https://github.com/user-attachments/assets/a0694838-63f0-421e-96b8-87973ac42316
 
+## How the pieces connect
 
+```
+main.py  -->  attitude_estimation/mission_mode.py
+                 |   orbit propagation, mode switching
+                 |   (SUN_MODE / NADIR_MODE / COMMS_MODE)
+                 |
+                 |-- MEKF estimates attitude from sensors (mag, sun, earth, star tracker)
+                 |     --> feeds the controller's attitude error
+                 |
+                 '-- controller's commanded torque is allocated to
+                     reaction_wheels/ (pyramid config, saturation, misalignment)
+                     instead of applied as an idealized torque directly
+```
 
-## Video of a 3D Simulation
-[Watch the video](https://raw.githubusercontent.com/brunopinto900/Spacecraft-Attitude-Control-System/main/media/mars_satellite_medium.mp4)
+- **`main.py`** (this directory) -- thin entry point into `attitude_estimation/mission_mode.py`.
+- **[`attitude_estimation/`](attitude_estimation/README.md)** -- the estimation layer. Runs
+  standalone too: `python3 attitude_estimation/mission_mode.py`.
+- **[`reaction_wheels/`](reaction_wheels/README.md)** -- the actuation layer mission mode
+  drives. Runs standalone, deterministically, with no estimation involved:
+  `python3 reaction_wheels/demo.py`.
+- **`spacecraft_params.py`** -- the single shared mass/inertia definition both layers above
+  are built around, so the wheels are actually sized for the body they're driving.
 
+**Quaternion convention note**: `attitude_estimation/` uses scalar-last
+`[qx, qy, qz, qw]`; `reaction_wheels/` uses scalar-first `[q0, q1, q2, q3]`. Not a
+bug -- each subproject is internally consistent, but worth knowing before reading
+across both.
 
 ## Features
-- **Orbital Mechanics**: Calculates orbital elements and transforms them between inertial and Hill frames.
-- **Satellite Attitude**: Computes and displays satellite attitude using Direction Cosine Matrices (DCM) and Modified Rodrigues Parameters (MRP).
-- **Mission Modes**: Allows switching between different operational modes (e.g., Sun-pointing, Nadir-pointing, etc.).
-- **Visualization**: Supports 2D/3D visualizations of the satellite’s behavior and attitude.
-- **Configurable Settings**: Easily configurable parameters for mission setup and visualization preferences.
+- **Orbital mechanics**: orbital elements, inertial/Hill frame transforms.
+- **Mission modes**: Init / Nadir-pointing / Sun-pointing / Comms, each with its own reference attitude.
+- **Attitude estimation**: MEKF fusing gyro + vector sensors; see [`attitude_estimation/README.md`](attitude_estimation/README.md) for findings.
+- **Actuation**: reaction-wheel pyramid allocation, saturation, fault injection; see [`reaction_wheels/README.md`](reaction_wheels/README.md).
+- **Visualization**: offline plots and 3D animation (DCM/MRP attitude, sensor vectors, Earth/Sun/stars).
+
+## How to Run
+
+```bash
+pip install numpy pandas matplotlib scipy
+python3 main.py                              # mission mode: orbit + MEKF estimation + reaction wheels
+python3 attitude_estimation/mission_mode.py  # same thing, run directly
+python3 reaction_wheels/demo.py              # standalone reaction-wheel actuator demo
+```
 
 ## Tests
-This project includes a set of tests to ensure that the code works as expected. The tests cover the following functionality:
 
-- **Orthonormality**: Verifies that the transformation matrices are orthogonal.
-- **Axes Definitions**: Validates the satellite's orientation in the Hill frame.
-- **Continuity**: Ensures the continuity of the transformation matrices over time.
-- **Inverse Transform**: Verifies that the inverse transformation produces correct results.
-- **Angular Rate**: Ensures that the angular rate is computed correctly for the satellite’s motion.
+```bash
+cd attitude_estimation && pytest -v
+```
 
-## Running the Tests
-To run the tests, write in the terminal: "cd attitude_estimation && pytest -v"
+Covers orbit-frame orthonormality/continuity, mission-mode axis definitions, and
+the estimation layer's own sensor/fault-mode suite (see
+[`attitude_estimation/README.md`](attitude_estimation/README.md)).
 
-## Running the Script
-To run the main simulation script, execute the following command in the terminal: python3 main.py
-(or directly: python3 attitude_estimation/mission_mode.py)
+## Configure
 
-## Configure Simulation
-The configuration file attitude_estimation/config.py contains key parameters for the simulation. These parameters control various aspects of the satellite's behavior, orbit, and visualizations. Here's a breakdown of each parameter:
-
-### Planet and Orbit Parameters
-
-- **R_planet**: Radius of the Planet (in kilometers). Default is 6378.137 km (Earth).
-- **h**: Altitude of the Low Earth Orbit (LEO) in kilometers. Default is 350 km.
-- **mu**: Gravitational parameter for the Planet (in km³/s²). Default is 398600.4418 km³/s² (Earth).
-- **r_LEO**: The total radius of the Low Earth Orbit (LEO), which is R_planet + h. Default is 6728.137 km (Earth).
-- **r_GEO**: The radius of the Geostationary Earth Orbit (GEO), which is 42164.0 km, used by the relay satellite in Comms Mode.
-
-### Display Settings
-
-These settings control how the simulation is visualized:
-
-- **PLOT_OFFLINE**: If set to True, plots offline data including satellite attitude, angular velocity error, attitude and angular velocity references, and control effort. Default is False. This mode disables interactive plotting and allows plotting in offline mode, such as for generating reports or analyzing results after the simulation runs.
-- **ANIM_3D**: If set to True, enables 3D animation of the satellite's behavior. Default is False.
-- **SHOW_ATTITUDE**: If set to True, shows the satellite’s attitude (its orientation or pointing direction). Default is True.
-
-#### Note: Only one visualization option can be True at any time. You should choose either ANIM_3D for 3D animation or SHOW_ATTITUDE for attitude visualization, but not both simultaneously. The visualization settings are mutually exclusive.
+`attitude_estimation/config.py` controls planet/orbit parameters (altitude, GEO
+relay radius), mission thresholds, and visualization toggles (`PLOT_OFFLINE`,
+`ANIM_3D`, `SHOW_ATTITUDE` -- mutually exclusive). `spacecraft_params.py`
+controls the shared mass/inertia. `reaction_wheels/config.py` controls wheel
+torque/speed limits and controller tuning.
 
 ## More
 
-For the estimation layer's technical deep-dive (MEKF design, sensor models, fault-detection findings) and the reaction-wheel actuation layer, see [`attitude_estimation/README.md`](attitude_estimation/README.md) and [`reaction_wheels/README.md`](reaction_wheels/README.md).
+- [`attitude_estimation/README.md`](attitude_estimation/README.md) -- MEKF design, how to run it standalone, test suite, key findings.
+- [`reaction_wheels/README.md`](reaction_wheels/README.md) -- actuation layer, saturation/fault handling, how to run standalone.
