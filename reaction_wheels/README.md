@@ -2,7 +2,7 @@
 
 A comprehensive simulation of smallsat-class attitude control using a pyramid configuration of reaction wheels. This project demonstrates cascaded attitude control, reaction wheel saturation handling, and fault tolerance. Spacecraft mass/inertia and reaction-wheel sizing are shared with the `attitude_estimation/` subproject via the repo-root `spacecraft_params.py` -- see its docstring for why.
 
-![Description of image](media/simulation_image.png)
+![Reaction wheel maneuver demo](media/simulation_image.png)
 
 [Watch the demo video](media/cubesat_sim.mp4)
 
@@ -13,7 +13,7 @@ A comprehensive simulation of smallsat-class attitude control using a pyramid co
 - **Pyramid reaction wheel configuration** providing full 3-axis control with redundancy
 - **Reaction wheel saturation handling** with speed and torque limits
 - **Fault tolerance simulation** demonstrating control performance during wheel failure
-- **Real-time 3D visualization** with animated CubeSat orientation and telemetry plots
+- **Real-time 3D visualization** with animated spacecraft orientation and telemetry plots
 - **Modular code architecture** for easy modification and extension
 
 ## Requirements
@@ -119,7 +119,7 @@ W_RW_MAX = 1000  # maximum speed [rad/s]
 The simulation displays a multi-panel visualization:
 
 1. **3D Animation** (left panel)
-   - CubeSat orientation with body axes
+   - Spacecraft orientation with body axes
    - Reaction wheel pyramid configuration
    - Reference frame (desired attitude)
 
@@ -233,3 +233,10 @@ q̇ = 0.5 * Ω(ω) * q
 - Environmental disturbances (gravity gradient, magnetic, aerodynamic, solar radiation)
 - Power and thermal constraints
 - On-board computational limitations
+
+---
+
+See the [repo root README](../README.md) for how this actuation layer is driven
+by mission mode, and [`attitude_estimation/README.md`](../attitude_estimation/README.md)
+for the estimation layer that produces the attitude estimate behind the torque
+command.

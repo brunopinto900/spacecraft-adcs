@@ -92,6 +92,9 @@ python3 main.py
 cd attitude_estimation && pytest -v
 ```
 
+`reaction_wheels/` has no automated test suite -- it's validated via `demo.py`'s
+own convergence/saturation metrics, reported in its README.
+
 ## References
 
 - Crassidis, J. L., & Markley, F. L. *Fundamentals of Spacecraft Attitude

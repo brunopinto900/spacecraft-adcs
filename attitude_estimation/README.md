@@ -1,12 +1,12 @@
 # Attitude Estimation (MEKF)
 
-A Multiplicative Extended Kalman Filter estimating 3-axis spacecraft attitude
-from gyro and vector-sensor measurements (magnetometer, sun sensor, earth
-sensor, star tracker) -- with a full isolated-subsystem test suite covering
-single-vector observability limits, sensor failure modes, and fault-detection
-design tradeoffs.
-
-![Mission-mode animation](spacecraft_animation_smooth.gif)
+This directory holds both halves of the estimation layer: orbit propagation
+and mission-mode switching (`mission_mode.py`, see the [root README](../README.md)
+for the mission-mode animation), and the Multiplicative EKF that estimates
+3-axis spacecraft attitude from gyro and vector-sensor measurements
+(magnetometer, sun sensor, earth sensor, star tracker) -- with a full
+isolated-subsystem test suite covering single-vector observability limits,
+sensor failure modes, and fault-detection design tradeoffs.
 
 ## The MEKF, briefly
 
@@ -23,7 +23,7 @@ back into the quaternion before the next step.
 
 - **A single-vector sensor's innovation has 2 real degrees of freedom, not 3.**
   `H = [v̂×]` has a null space exactly along `v̂`, coinciding with the measurement
-  noise model's own null direction -- a 200-trial Monte Carlo consistency check
+  noise model's own null direction -- a 50-trial Monte Carlo consistency check
   found `E[NIS] = 2`, not the textbook `3`, for every clean single-vector-sensor
   filter here. Traced to the Kalman gain's exact-zero row on that axis.
 
@@ -53,8 +53,9 @@ Full derivations, worked examples, and numbers: [`ATTITUDE_ESTIMATION_NOTES.md`]
 ## How to Run
 
 ```bash
-python3 mission_mode.py   # standalone (or `python3 main.py` from the repo root)
-pytest -v                 # test suite
+python3 mission_mode.py   # orbit propagation, mode switching, MEKF-driven control
+                          # (or `python3 main.py` from the repo root)
+pytest -v                 # automated unit tests (orbit/frame math, quaternion convention)
 ```
 
 `config.py` controls orbit parameters, mission-mode thresholds, noise/disturbance
@@ -62,9 +63,15 @@ toggles, and the `RW_ENABLED` switch for reaction-wheel actuation.
 
 ## Tests
 
-Isolated-subsystem tests per sensor and failure mode: single-vector
-observability, bias/dropout/disturbance/contamination injection,
-fault-detection gate comparisons, and Monte Carlo NIS consistency checks.
+`pytest -v` collects the automated unit tests (`test_*.py`): orbital-frame
+orthonormality/continuity, Hill-frame axis definitions, angle wrapping,
+quaternion convention.
+
+The sensor failure-mode and fault-detection scripts (`*_test.py`, reversed
+naming -- not pytest tests) are standalone, run individually, e.g.
+`python3 magnetometer/magnetometer_bias_test.py`: single-vector observability,
+bias/dropout/disturbance/contamination injection, fault-detection gate
+comparisons, and Monte Carlo NIS consistency checks.
 
 ## References
 
