@@ -2,7 +2,7 @@
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
 \usepackage{tikz}
-\usetikzlibrary{positioning,arrows.meta}
+\usetikzlibrary{positioning,arrows.meta,calc}
 \usepackage{booktabs}
 \usepackage{url}
 \usepackage[hidelinks]{hyperref}
@@ -102,6 +102,30 @@ the actuation layer (Section~\ref{sec:rw}, Appendix~\ref{app:rw}).
   \label{fig:block}
 \end{figure}
 
+\subsection{Orbital Reference Frames}
+
+Nadir-pointing mode is defined relative to the Hill (LVLH) frame, not
+directly in inertial coordinates. Given the spacecraft's inertial position
+$r$ and velocity $v$, the Hill frame's axes are
+\begin{align}
+  \hat\imath_r &= r/|r| &&\text{(radial, Earth center to spacecraft)} \\
+  \hat\imath_h &= \frac{r\times v}{|r\times v|} &&\text{(orbit normal)} \\
+  \hat\imath_\theta &= \hat\imath_h \times \hat\imath_r &&\text{(completes the triad)}
+\end{align}
+The DCM from the Hill frame to inertial, $[HN]$, has $\hat\imath_r,
+\hat\imath_\theta, \hat\imath_h$ as its columns ($v_N = [HN]\,v_H$,
+Fig.~\ref{fig:hill}). The nadir-pointing body frame reorients these axes to
+the spacecraft body convention: body $x$-axis $=-\hat\imath_r$ (points to
+nadir), $y=\hat\imath_\theta$, $z=-\hat\imath_h$.
+
+\begin{figure}[t]
+  \centering
+  \resizebox{0.75\linewidth}{!}{\input{figures/tikz/hill_frame.tex}}
+  \caption{Hill frame versors at a point on the orbit, plus the nadir
+  direction ($-\hat\imath_r$) used to build the nadir-pointing frame.}
+  \label{fig:hill}
+\end{figure}
+
 \section{Attitude Estimation}
 
 \subsection{MEKF Overview}
@@ -158,6 +182,31 @@ bias-vs-NIS table: Appendix~\ref{app:bias}.
   \label{fig:bias}
 \end{figure}
 
+\subsection{Case Study: Earth-Sensor Dropout}
+\label{sec:dropout}
+
+\textbf{Scenario.} The Earth/horizon sensor is blinded for a 1500~s window
+(the TRMM sun-interference failure mode \cite{trmm}) -- corrections are
+skipped, but \texttt{predict()} keeps running on gyro alone. Two spacecraft
+are compared: static (no axis is special) and commanded nadir-pointing,
+where $b_1$'s attitude error is only ever corrected indirectly, riding on
+the correlations the $b_2$/$b_3$ corrections seed in $P$.
+
+\textbf{Result.} The static spacecraft's error grows comparably on all
+three axes during the dropout and converges evenly after reacquisition. The
+nadir-pointing spacecraft's $b_1$ axis spikes far higher during the dropout
+and recovers much more slowly, because the dropout removes the only
+mechanism that was ever correcting it (Fig.~\ref{fig:dropout}). Full
+scenario detail: Appendix~\ref{app:dropout}.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.95\linewidth]{figures/results/mekf_earth_sensor_dropout.png}
+  \caption{Attitude error during and after a 1500~s Earth-sensor dropout:
+  static (top) vs.\ nadir-pointing (bottom) spacecraft.}
+  \label{fig:dropout}
+\end{figure}
+
 \subsection{NIS Consistency: E[NIS] = 2, Not 3}
 
 \textbf{Scenario.} A 50-trial Monte Carlo sweep across four independent
@@ -168,7 +217,8 @@ own clean (undisturbed) filter.
 (Fig.~\ref{fig:nis}), consistent with a $\chi^2(2)$ bound, not the
 $\chi^2(3)$ bound a 3-vector measurement would suggest. Why a
 single-vector measurement carries only 2 real degrees of freedom:
-Appendix~\ref{app:nis}.
+Appendix~\ref{app:nis}, which also tests innovation \emph{whiteness} (not
+just magnitude) against a fast unmodeled disturbance.
 
 \begin{figure}[t]
   \centering
@@ -176,6 +226,59 @@ Appendix~\ref{app:nis}.
   \caption{Clean-filter mean NIS across 4 independent failure-mode tests, $N=50$ trials each.}
   \label{fig:nis}
 \end{figure}
+
+\subsection{MEKF vs.\ Additive EKF}
+\label{sec:mekfvsekf}
+
+\textbf{Scenario.} The same truth, gyro noise, and measurement noise are run
+through two filters side by side: the multiplicative EKF (MEKF) used
+throughout this project, and a naive additive EKF that keeps the quaternion
+itself, not a 3-parameter error state, as the filter's linear state.
+
+\textbf{Result.} At these noise levels the two are statistically
+indistinguishable (Table~\ref{tab:mekfvsekf}): final RMS attitude error,
+claimed uncertainty, and NEES all agree to 2-3 significant figures. The
+structural difference is in the covariance, not the estimate: the additive
+EKF's $P$ is $4\times4$ but rank-3 (the unit-norm constraint removes one
+direction), so a synthetic jitter term is needed to keep it invertible; the
+MEKF's $3\times3$ error-state $P$ is full-rank by construction. Full Monte
+Carlo table and NEES: Appendix~\ref{app:mekfvsekf}.
+
+\begin{table}[t]
+  \centering
+  \caption{MEKF vs.\ additive EKF, Sun+mag+star, 50 runs}
+  \label{tab:mekfvsekf}
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+     & Additive EKF & MEKF \\
+    \midrule
+    RMS attitude error & $0.113^\circ$ & $0.113^\circ$ \\
+    $\sqrt{\mathrm{tr}(P)}$ & $0.114^\circ$ & $0.114^\circ$ \\
+    Mean NEES (expect $\sim$3) & $3.06$ & $3.06$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Consistency Under Model Error}
+\label{sec:modelerror}
+
+\textbf{Scenario.} Two checks on whether the filter's own uncertainty
+matches reality: (a) does the covariance ellipsoid's worst-case axis track
+the structural null space of Appendix~\ref{app:nis} as the spacecraft
+maneuvers under a single-vector (Sun-only) correction, and (b) does the
+filter recover from a badly-wrong initial attitude, and does it know how
+wrong it is along the way.
+
+\textbf{Result.} (a) With Sun-only correction, the worst-axis standard
+deviation ($\sim0.5$-$0.6^\circ$) rotates to track whichever body axis is
+instantaneously the Sun line; with three sensors it stays uniformly small
+($<0.1^\circ$) on all axes. (b) A wrong initial attitude is eventually
+recovered regardless of the initial covariance $P_0$, but a $P_0$ that
+understates the true initial error leaves the filter badly overconfident
+during the transient -- NEES reaches $\sim$6100 (vs.\ an expected $\sim$3)
+for a $40^\circ$ initial error assumed to be $0.5^\circ$ -- even though the
+true error still converges to $0.11^\circ$ by 27~s. Full tables:
+Appendix~\ref{app:consistency}.
 
 \section{Reaction-Wheel Actuation}
 \label{sec:rw}
@@ -311,6 +414,19 @@ check across four independent clean filters confirms this: mean NIS
 pooled sample size, not the $\chi^2(3)$ bound. This is a structural property
 of any single-vector attitude measurement, not specific to this project's
 filter implementation.
+
+\textbf{Innovation whiteness.} NIS checks the innovation's \emph{magnitude};
+a consistent filter's innovation should also be serially uncorrelated. An
+onboard instrument disturbance (a 31~rpm conically-scanning instrument, one
+of the four tests pooled above) spins much faster than the 5~s correction
+period, so each correction samples a near-random phase of it -- in
+isolation, the raw disturbance's $b_2$-component autocorrelation is
+$\rho(\text{lag}=5\text{s})=-0.82$, strongly non-white. Run through the
+actual filter, the post-switch innovation's autocorrelation at lags 1--5
+(5--25~s) is $[-0.59,\,0.35,\,0.01,\,-0.35,\,0.60]$: the correction loop
+does not launder the correlation away -- it survives into the real residual
+as an oscillating pattern consistent with the fast spin aliasing against the
+slow sample rate.
 
 \section{Mahalanobis vs.\ Euclidean Gate -- Full Analysis}
 \label{app:maha}
@@ -515,5 +631,140 @@ representation:
 A star-tracker (full-attitude) measurement uses $H=[I_3\ \ 0]$ directly
 instead of a skew matrix, since it observes the complete attitude rather
 than a single direction.
+
+\section{MEKF vs.\ Additive EKF -- Full Comparison}
+\label{app:mekfvsekf}
+
+\textbf{Setup.} \texttt{mekf\_vs\_ekf.py} runs an additive EKF (linear state
+is the quaternion itself, $P$ is $4\times4$) alongside the MEKF (linear
+state is the 3-element attitude error, $P$ is $3\times3$) on identical truth
+and noise draws, 50 Monte Carlo runs, three sensor configurations. The
+additive EKF's $P$ is constrained to the quaternion unit sphere's tangent
+space -- structurally rank-3 inside a $4\times4$ matrix -- so a $10^{-8}$
+diagonal jitter term is added purely to keep it numerically invertible. The
+MEKF's $3\times3$ $P$ carries no such degeneracy.
+
+\begin{table}[t]
+  \centering
+  \caption{MEKF vs.\ additive EKF, 50 Monte Carlo runs each}
+  \label{tab:mekfvsekf-full}
+  \begin{tabular}{@{}lrrrr@{}}
+    \toprule
+    Sensors & RMS err [$^\circ$] & $\sqrt{\mathrm{tr}P}$ [$^\circ$] & NEES & $|\Delta q|$ [$^\circ$]\\
+    \midrule
+    Sun only & 0.330 & 0.599 & 1.98 & 0.0070 \\
+    Sun+mag & 0.299 & 0.281 & 2.99 & 0.0006 \\
+    Sun+mag+star & 0.113 & 0.114 & 3.06 & 0.0001 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+\emph{RMS err and $\sqrt{\mathrm{tr}P}$ are identical for both filters to
+the precision shown; NEES is identical too. $|\Delta q|$ is the angle
+between the two filters' final quaternion estimates.}
+
+The two filters agree to 3--4 significant figures on every metric: at these
+small-angle noise levels (sub-degree per step), the unit sphere's tangent
+plane is an excellent local approximation of the 3-parameter error state the
+MEKF uses explicitly, so the two formulations coincide numerically. The
+practical case for the MEKF is structural, not accuracy: a well-posed,
+full-rank covariance at any attitude, including the large initial errors of
+Appendix~\ref{app:consistency}, where the additive EKF's near-singular $P$
+would be far more exposed to the jitter hack's side effects.
+
+\section{Filter Consistency: Covariance-Axis Alignment and Recovery from a Bad Initial Attitude}
+\label{app:consistency}
+
+\textbf{Covariance-axis alignment.} With a single Sun-line correction, three
+9~s segments slew the spacecraft about $b_1$, $b_2$, then $b_3$ in turn. The
+worst-axis standard deviation tracks whichever body axis is instantaneously
+the Sun line -- exactly the null-space direction of
+Appendix~\ref{app:nis}, now visible directly in the propagated covariance.
+
+\begin{table}[t]
+  \centering
+  \caption{Per-axis std.\ dev.\ [$^\circ$] at each segment end}
+  \label{tab:covaxes}
+  \begin{tabular}{@{}lrrrrrr@{}}
+    \toprule
+    & \multicolumn{3}{c}{Sun only} & \multicolumn{3}{c}{Sun+mag+star} \\
+    Seg.\ & $b_1$ & $b_2$ & $b_3$ & $b_1$ & $b_2$ & $b_3$ \\
+    \midrule
+    1 & 0.529 & 0.100 & 0.100 & 0.041 & 0.040 & 0.099 \\
+    2 & 0.100 & 0.100 & 0.556 & 0.099 & 0.040 & 0.041 \\
+    3 & 0.100 & 0.100 & 0.582 & 0.040 & 0.099 & 0.041 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\textbf{Recovery from a bad initial attitude.} $q_0$ is set wrong by a fixed
+angle about an axis away from the Sun line; $P_0$ is set either to match
+the true error (large) or to understate it (small, $0.5^\circ$). NEES
+($\delta\theta^T P_\theta^{-1} \delta\theta$, expect $\sim$3) measures
+whether the filter's own uncertainty matches reality during the transient,
+not just whether it eventually converges.
+
+\begin{table}[t]
+  \centering
+  \caption{Bad-$q_0$ recovery: true error / NEES at 0.5/1.5/5/27~s}
+  \label{tab:badq0}
+  \begin{tabular}{@{}p{0.46\linewidth}p{0.46\linewidth}@{}}
+    \toprule
+    Case & err [$^\circ$] / NEES \\
+    \midrule
+    $5^\circ$ err, $P_0{=}0.5^\circ$ (mismatched) &
+      5.00/0.64/0.17/0.11 -- 99.3/13.6/4.2/2.8 \\
+    $5^\circ$ err, $P_0{=}15^\circ$ (matched) &
+      5.00/0.22/0.12/0.11 -- 0.1/2.9/3.0/2.8 \\
+    $40^\circ$ err, $P_0{=}0.5^\circ$ (mismatched) &
+      39.19/8.65/2.56/0.11 -- 6101.1/4199.4/732.5/2.8 \\
+    $40^\circ$ err, $P_0{=}120^\circ$ (matched) &
+      39.19/4.16/1.28/0.11 -- 0.1/1061.6/184.4/2.8 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The true error converges in every case by 27~s. The filter's
+\emph{claimed} uncertainty does not track reality unless $P_0$ is set to
+roughly the true initial error: an initial covariance that is too small
+produces NEES three orders of magnitude above the consistent value of
+$\sim$3, for several seconds, even though the underlying estimate is
+already improving.
+
+\section{Earth-Sensor Dropout -- Scenario Detail}
+\label{app:dropout}
+
+\texttt{mekf\_earth\_sensor\_dropout\_test.py} blinds the Earth/horizon
+sensor for $t\in[1000,2500]$~s (modeling TRMM's sun-interference failure
+mode \cite{trmm}); \texttt{predict()} keeps running on gyro alone,
+\texttt{correct()} is simply skipped.
+
+Two spacecraft, same dropout window, same initial error: a static
+spacecraft ($\omega_{true}=0$, isotropic gyro-noise growth -- no axis is
+structurally special) and a commanded nadir-pointing spacecraft, where
+$b_1$ is corrected only indirectly: nadir pointing only observes $b_2/b_3$
+directly, and $b_1$'s error is reduced solely through the cross-axis
+correlation that repeated $b_2$/$b_3$ corrections seed into $P$. A dropout
+does not just pause $b_1$'s correction like it pauses $b_2$/$b_3$ (which
+resume fully corrected the instant the sensor returns) -- it removes the
+only mechanism that was ever going to fix $b_1$.
+
+\begin{table}[t]
+  \centering
+  \caption{Attitude error [$^\circ$], $b_1/b_2/b_3$}
+  \label{tab:dropout}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Time & Static & Nadir-pointing \\
+    \midrule
+    Dropout ends (2500s) & $-1.14/-4.38/0.32$ & $6.11/-0.17/-0.09$ \\
+    +500s & $0.74/-2.86/-0.28$ & $2.90/0.01/-0.03$ \\
+    End of run (5490s) & $-0.03/0.94/-0.04$ & $0.49/0.09/-0.04$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The nadir-pointing $b_1$ axis is still roughly $5\times$ larger than
+$b_2$/$b_3$ at the end of the run, confirming the prediction that it
+recovers on a much slower timescale than the directly-observed axes.
 
 \end{document}

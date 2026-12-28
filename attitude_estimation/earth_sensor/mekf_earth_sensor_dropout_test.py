@@ -134,6 +134,8 @@ for ax, t, err, title in [(axes[0], t_static, err_static, "Static spacecraft"),
     ax.grid(True)
 axes[1].set_xlabel("Time (s)")
 plt.tight_layout()
+plt.savefig(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "results",
+                          "mekf_earth_sensor_dropout.png"), dpi=130)
 plt.show()
 
 def sample(t_hist, err, t):
