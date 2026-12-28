@@ -1,5 +1,37 @@
 # Spacecraft ADCS
 
+![Python](https://img.shields.io/badge/python-3.12-blue)
+![NumPy](https://img.shields.io/badge/numpy-✓-013243)
+![SciPy](https://img.shields.io/badge/scipy-✓-8CAAE6)
+![Matplotlib](https://img.shields.io/badge/matplotlib-✓-11557c)
+
+<p align="center">
+  <img src="attitude_estimation/spacecraft_animation_smooth.gif" alt="Mission-mode animation" width="720">
+</p>
+
+*Mission mode over one LEO orbit: the spacecraft switches between sun-pointing,
+nadir-pointing, and comms-relay attitudes while the MEKF (faded/dashed axes)
+tracks the true attitude (solid axes) using only noisy sensor measurements.*
+
+**Sensors modeled**: gyroscope (rate + random-walk bias), magnetometer, sun
+sensor, nadir/earth-horizon sensor, star tracker.
+**Actuators modeled**: 4-wheel reaction-wheel pyramid (torque/speed limits,
+per-wheel misalignment, fault injection).
+
+The torque the controller computes in the animation above isn't applied as an
+idealized push -- it's allocated to that reaction-wheel pyramid, shown below
+running its own standalone maneuver demo:
+
+<p align="center">
+
+https://github.com/user-attachments/assets/a0694838-63f0-421e-96b8-87973ac42316
+
+</p>
+
+*The same wheel-allocation and saturation logic driving the mission-mode torque
+above, isolated here with its own commanded maneuver and a mid-flight wheel
+failure.*
+
 ### Abstract
 
 A from-scratch spacecraft Attitude Determination and Control System (ADCS): a
@@ -19,29 +51,6 @@ three as one pipeline -- orbit propagation with mode switching
 (sun-pointing / nadir-pointing / comms relay), MEKF-driven attitude estimation,
 and reaction-wheel torque allocation -- plus an isolated test suite probing
 where each layer's assumptions break down.
-
-## See it in action
-
-![Mission-mode animation](attitude_estimation/spacecraft_animation_smooth.gif)
-
-*Mission mode over one LEO orbit: the spacecraft switches between sun-pointing,
-nadir-pointing, and comms-relay attitudes while the MEKF (faded/dashed axes)
-tracks the true attitude (solid axes) using only noisy sensor measurements.*
-
-**Sensors modeled**: gyroscope (rate + random-walk bias), magnetometer, sun
-sensor, nadir/earth-horizon sensor, star tracker.
-**Actuators modeled**: 4-wheel reaction-wheel pyramid (torque/speed limits,
-per-wheel misalignment, fault injection).
-
-The torque the controller computes in the animation above isn't applied as an
-idealized push -- it's allocated to that reaction-wheel pyramid, shown below
-running its own standalone maneuver demo:
-
-https://github.com/user-attachments/assets/a0694838-63f0-421e-96b8-87973ac42316
-
-*The same wheel-allocation and saturation logic driving the mission-mode torque
-above, isolated here with its own commanded maneuver and a mid-flight wheel
-failure.*
 
 ## System Architecture
 
@@ -68,6 +77,16 @@ shared by both the estimation/dynamics layer and the actuation layer, so steps
 1 and 3-4 act on a single consistent spacecraft model.
 
 ## Navigating the repo
+
+```
+spacecraft-adcs/
+├── main.py                  # entry point -- thin wrapper into mission mode
+├── spacecraft_params.py     # shared mass/inertia definition
+├── attitude_estimation/     # orbit + mission modes + MEKF estimation
+│   └── mission_mode.py
+└── reaction_wheels/         # standalone actuation-layer demo
+    └── demo.py
+```
 
 | Path | What it is | Run it |
 |---|---|---|
