@@ -1,0 +1,19 @@
+\begin{tikzpicture}[
+    block/.style={draw, rectangle, minimum height=1cm, minimum width=2.1cm, align=center, font=\small},
+    >=latex, thick
+  ]
+  \node[block] (sensors) {Sensors\\(mag, sun, nadir,\\star tracker)};
+  \node[block, right=1.5cm of sensors] (mekf) {MEKF\\estimation};
+  \node[block, right=1.5cm of mekf] (ctrl) {PD\\control law};
+  \node[block, right=1.5cm of ctrl] (alloc) {Wheel\\allocation};
+  \node[block, below=1.2cm of alloc] (wheels) {Reaction\\wheels};
+  \node[block, below=1.2cm of mekf] (plant) {Rigid-body\\dynamics};
+
+  \draw[->] (sensors) -- (mekf);
+  \draw[->] (mekf) -- node[above, font=\scriptsize]{$\hat{q},\hat{\omega}$} (ctrl);
+  \draw[->] (ctrl) -- node[above, font=\scriptsize]{$u_{cmd}$} (alloc);
+  \draw[->] (alloc) -- node[right, font=\scriptsize]{$\tau_{rw,cmd}$} (wheels);
+  \draw[->] (wheels) -- node[below, font=\scriptsize]{$\tau_{actual}$} (plant);
+  \draw[->] (plant) -- node[left, font=\scriptsize]{true attitude} (mekf);
+  \draw[->] (plant.west) -- ++(-0.9,0) |- (sensors.south);
+\end{tikzpicture}

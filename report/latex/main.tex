@@ -1,0 +1,514 @@
+\documentclass[conference,10pt]{IEEEtran}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\begin{document}
+
+\title{Spacecraft ADCS: Attitude Estimation, Fault Detection,\\ and Reaction-Wheel Actuation}
+\author{\IEEEauthorblockN{Bruno Pinto}}
+
+\maketitle
+
+\begin{abstract}
+A from-scratch spacecraft Attitude Determination and Control System is built
+and tested as a closed loop: a Multiplicative Extended Kalman Filter (MEKF)
+estimates 3-axis attitude from gyro and vector-sensor measurements, a PD
+controller converts that estimate into a torque command, and a 4-wheel
+reaction-wheel pyramid converts the torque command into motion. The system is
+used to test, rather than assume, three standard claims: that a
+single-vector sensor's innovation is chi-squared with 3 degrees of freedom,
+that Mahalanobis gating dominates a simple Euclidean gate for fault
+detection, and that a single sensor can detect its own persistent
+miscalibration. All three turn out false under the conditions tested here. A
+separate, real engineering bug -- a $\sim$2000--4000$\times$ inertia mismatch
+between the estimation and actuation subsystems -- is found and fixed as part
+of integrating the two.
+\end{abstract}
+
+\section{Introduction}
+
+A spacecraft's attitude control cycle has three distinct problems: estimate
+the current attitude from noisy sensors, decide the correction needed to
+reach a commanded attitude, and actuate that correction through hardware with
+finite torque and speed limits. This work implements all three as one
+pipeline -- orbit propagation with mission-mode switching (sun-pointing /
+nadir-pointing / comms-relay), MEKF-driven attitude estimation, and
+reaction-wheel torque allocation -- and uses an isolated per-subsystem test
+suite to find where each layer's standard assumptions hold and where they do
+not.
+
+Three results carry the paper:
+\begin{enumerate}
+  \item A single-vector sensor's innovation has 2 real degrees of freedom,
+    not the textbook 3, because its measurement matrix and its noise model
+    share the same null direction.
+  \item Mahalanobis gating, the theoretically correct fault-detection
+    statistic, has a \emph{higher} false-rejection rate than a plain
+    Euclidean gate on the same disturbance.
+  \item A single sensor cannot detect its own constant bias; a second,
+    independent sensor can, because the problem only becomes overdetermined
+    with two.
+\end{enumerate}
+
+A fourth, non-statistical result is reported as an engineering case study: a
+real $\sim$2000--4000$\times$ inertia mismatch between the estimation
+subsystem's spacecraft model and the actuation subsystem's wheel-sizing
+model, found and fixed while integrating the two.
+
+Full derivations and detailed per-test numeric results are in the
+appendices; the main body states what was tested and what was found.
+
+\section{System Architecture}
+\label{sec:architecture}
+
+Each control cycle closes a single estimation-control-actuation loop
+(Fig.~\ref{fig:block}):
+
+\begin{enumerate}
+  \item \textbf{Estimation.} The MEKF propagates the attitude quaternion
+    using gyro-measured rate and a random-walk bias state, then corrects the
+    estimate against a vector-sensor measurement.
+  \item \textbf{Control.} A PD law forms the attitude and rate error against
+    the active mission-mode reference and outputs a commanded body torque,
+    $u_{cmd}$.
+  \item \textbf{Allocation.} $u_{cmd}$ is distributed across four reaction
+    wheels via the Moore-Penrose pseudoinverse of the pyramid geometry,
+    $\tau_{rw} = \mathrm{pinv}(A^T)\, u_{cmd}$, where $A$ is the $4\times3$
+    matrix of wheel spin axes.
+  \item \textbf{Actuation.} Each wheel's torque is clipped by its own speed
+    and torque limits, passed through a fixed per-wheel misalignment, and
+    summed back into a body-frame torque that drives the rigid-body dynamics
+    the MEKF estimates from -- closing the loop.
+\end{enumerate}
+
+A single shared parameter file defines the spacecraft inertia and the
+reaction-wheel momentum budget used by both the estimation/dynamics layer and
+the actuation layer (Section~\ref{sec:rw}, Appendix~\ref{app:rw}).
+
+\begin{figure}[t]
+  \centering
+  \resizebox{0.95\linewidth}{!}{\input{figures/tikz/system_block_diagram.tex}}
+  \caption{Estimation-control-allocation-actuation loop.}
+  \label{fig:block}
+\end{figure}
+
+\section{Attitude Estimation}
+
+\subsection{MEKF Overview}
+
+The filter tracks a quaternion for the full attitude and an MRP-scale error
+state for the correction, propagated with gyro rate and a random-walk bias,
+corrected against a vector measurement via the standard EKF gain, then reset
+by folding the corrected small-angle error back into the quaternion. Full
+equations: Appendix~\ref{app:mekf}.
+
+\subsection{Case Study: MTB Contamination and Fault Detection}
+\label{sec:mtb}
+
+\textbf{Scenario.} A magnetic-torquer-bar (MTB) desaturation firing couples
+current into the magnetometer reading, corrupting the measurement for a
+short, time-localized window -- modeled after a real TRMM flight failure mode
+\cite{trmm}. Four filters see the same disturbance: no fault detection, a
+dynamic Euclidean-norm $3\sigma$ gate, a Mahalanobis-distance gate, and an
+NIS-driven soft (inflation) gate.
+
+\textbf{Result.} Both hard gates reject the disturbance cleanly (6/6 steps
+during the pulse), but the Mahalanobis gate has a \emph{higher}
+false-rejection rate outside the pulse than the simpler Euclidean gate
+(Fig.~\ref{fig:maha}): 175/2081 (8.4\%) for Euclidean vs.\ 272/2081 (13.1\%)
+for Mahalanobis. Full per-window error and NIS tables, and the structural
+reason Mahalanobis underperforms here: Appendix~\ref{app:maha}.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.95\linewidth]{figures/results/mahalanobis_vs_euclidean_rejection.png}
+  \caption{False-rejection rate, Euclidean vs.\ Mahalanobis FDC gate, same MTB-contamination disturbance.}
+  \label{fig:maha}
+\end{figure}
+
+\subsection{Case Study: Persistent Bias and Sensor Redundancy}
+\label{sec:bias}
+
+\textbf{Scenario.} A fixed magnetometer misalignment, up to $40\times$ the
+sensor noise, is held constant while a single-sensor filter runs to steady
+state. The same scenario is then repeated with a second, independent,
+unbiased sensor (sun sensor) added.
+
+\textbf{Result.} With one sensor, steady-state NIS stays flat at
+$\sim$2.0 regardless of bias magnitude. With two sensors, steady-state NIS
+on the biased channel climbs monotonically with the bias, and the
+\emph{other}, unbiased channel's NIS climbs too (Fig.~\ref{fig:bias}), because
+the two measurements can no longer both be satisfied at once. Full
+bias-vs-NIS table: Appendix~\ref{app:bias}.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.95\linewidth]{figures/results/persistent_bias_redundancy.png}
+  \caption{Steady-state NIS vs.\ injected magnetometer bias: single sensor (flat) vs.\ two sensors (climbing).}
+  \label{fig:bias}
+\end{figure}
+
+\subsection{NIS Consistency: E[NIS] = 2, Not 3}
+
+\textbf{Scenario.} A 50-trial Monte Carlo sweep across four independent
+single-vector-sensor failure-mode tests, each pooling per-step NIS from its
+own clean (undisturbed) filter.
+
+\textbf{Result.} Every clean filter's mean NIS sits at $\sim$2.0
+(Fig.~\ref{fig:nis}), consistent with a $\chi^2(2)$ bound, not the
+$\chi^2(3)$ bound a 3-vector measurement would suggest. Why a
+single-vector measurement carries only 2 real degrees of freedom:
+Appendix~\ref{app:nis}.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.95\linewidth]{figures/results/nis_monte_carlo_consistency.png}
+  \caption{Clean-filter mean NIS across 4 independent failure-mode tests, $N=50$ trials each.}
+  \label{fig:nis}
+\end{figure}
+
+\section{Reaction-Wheel Actuation}
+\label{sec:rw}
+
+Four wheels in a pyramid configuration (Fig.~\ref{fig:pyramid}: $(1,1,1)$,
+$(1,-1,-1)$, $(-1,1,-1)$, $(-1,-1,1)$, each normalized) receive torque via
+the pseudoinverse allocation in Section~\ref{sec:architecture}. Each wheel's
+commanded torque is clipped to $\pm\tau_{max}$; once a wheel's speed
+saturates, torque that would push it further in the same direction is
+blocked, but torque that would decelerate it is still applied -- a real bug
+in the original saturation logic (unconditional zeroing) is documented and
+fixed in Appendix~\ref{app:rw}.
+
+\begin{figure}[t]
+  \centering
+  \resizebox{0.7\linewidth}{!}{\input{figures/tikz/rw_pyramid.tex}}
+  \caption{Reaction-wheel pyramid: 4 spin axes in the body frame.}
+  \label{fig:pyramid}
+\end{figure}
+
+\textbf{Case study: a real mass/inertia mismatch.} The estimation
+subsystem's spacecraft model ($I_b = \mathrm{diag}(10, 5, 7.5)\ \mathrm{kg{\cdot}m^2}$)
+and the actuation subsystem's independently-developed wheel-sizing model
+(originally derived for a 2.6~kg CubeSat, $I \approx 0.00257\
+\mathrm{kg{\cdot}m^2}$ per axis) were never checked against each other before
+integration -- a $\sim$1900--3900$\times$ mismatch per axis. Integrating the
+two without fixing this produced near-total loss of control (mean attitude
+error 127$^\circ$, wheels pinned at maximum speed for most of the run). Both
+subsystems now share one inertia definition, and the wheels were re-sized for
+the real body (target momentum capacity 0.4~N$\cdot$m$\cdot$s, max torque
+25~mN$\cdot$m, max speed 6000~rpm). Full case study: Appendix~\ref{app:rw}.
+
+\section{Mission-Mode Integration Results}
+
+With the shared parameters in place, mission mode (orbit propagation, mode
+switching, MEKF-driven control, reaction-wheel actuation) was run for one
+full orbit ($\sim$5492~s), controlling off the live MEKF estimate.
+
+\begin{table}[t]
+  \centering
+  \caption{Estimation error (true vs.\ estimated attitude)}
+  \label{tab:est-error}
+  \begin{tabular}{@{}lr@{}}
+    \toprule
+    Statistic & Value \\
+    \midrule
+    Mean & $0.178^\circ$ \\
+    95th percentile & $0.471^\circ$ \\
+    Max & $1.244^\circ$ \\
+    End of run & $0.341^\circ$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[t]
+  \centering
+  \caption{Control-tracking error (commanded vs.\ current attitude)}
+  \label{tab:ctrl-error}
+  \begin{tabular}{@{}lr@{}}
+    \toprule
+    Statistic & Value \\
+    \midrule
+    Mean & $19.61^\circ$ \\
+    95th percentile & $110.22^\circ$ \\
+    Max & $179.96^\circ$ \\
+    End of run & $0.17^\circ$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Large control-tracking transients coincide with mode-switch commands, not
+estimator failure. Reaction-wheel speed peaked at 480.1~rad/s (76\% of the
+628.3~rad/s budget, mean 201.4~rad/s); mean commanded torque norm was
+$3.10\times10^{-4}$~N$\cdot$m (max $6.50\times10^{-3}$). No wheel saturates to
+lockup; the controller tracks each mode-switch reference and settles to
+sub-degree error between transitions.
+
+\section{Conclusion}
+
+A from-scratch MEKF/reaction-wheel ADCS stack was used to test three
+standard assumptions against real simulated data, and found each one false
+under the tested conditions: single-vector NIS is $\chi^2(2)$ not $(3)$;
+Mahalanobis gating underperforms a Euclidean gate on this sensor's structure;
+and single-sensor NIS is structurally blind to persistent bias, while
+two-sensor redundancy restores it. A real cross-subsystem inertia mismatch
+was found and fixed while integrating estimation and actuation, re-grounding
+reaction-wheel sizing to the actual spacecraft body. Planned next steps: a
+Monte Carlo NEES/NIS consistency sweep across all existing failure-mode
+tests, and merging a separate magnetic-torquer-bar desaturation project into
+this stack.
+
+\begin{thebibliography}{3}
+\bibitem{cm} J. L. Crassidis and F. L. Markley, \emph{Fundamentals of Spacecraft Attitude Determination and Control}. Springer, 2014.
+\bibitem{wie} B. Wie, \emph{Space Vehicle Dynamics and Control}. AIAA, 2008.
+\bibitem{trmm} S. F. Andrews and S. Bilanow, ``Recent Flight Results of the TRMM Kalman Filter,'' NASA Goddard Space Flight Center.
+\end{thebibliography}
+
+\appendices
+
+\section{NIS Degrees of Freedom for a Single-Vector Measurement}
+\label{app:nis}
+
+A unit-vector measurement $y = \hat v + n$ (e.g., sun direction, nadir
+direction) has measurement sensitivity matrix $H = [\hat v \times]$ (the skew
+matrix of the reference direction) in the MEKF's attitude error state. $H$
+has rank 2: its null space is exactly the span of $\hat v$ itself, since
+$[\hat v \times]\hat v = \hat v \times \hat v = 0$.
+
+The tangential noise model used throughout this project is
+$n = \eta \times \hat v$, $\eta$ small and isotropic -- by construction, $n$
+also has no component along $\hat v$. The innovation $y - \hat v_{pred}$
+therefore has an identically-zero component along $\hat v$ regardless of the
+filter's actual error, for any run, not just in expectation.
+
+The innovation covariance $S = HPH^T + R$ inherits this structure: it is
+rank-deficient along $\hat v$ (noise-free limit) or has a strongly suppressed
+eigenvalue along it (with $R$'s own null-space contribution). The Kalman
+gain's row along $\hat v$ is correspondingly near-zero -- the filter cannot
+and does not use the uninformative component of the innovation.
+
+NIS $d^2 = \mathrm{innovation}^T S^{-1} \mathrm{innovation}$, built from a
+quantity with only 2 real degrees of freedom, is therefore $\chi^2(2)$ in
+expectation ($E[\mathrm{NIS}]=2$), not $\chi^2(3)$. A 50-trial Monte Carlo
+check across four independent clean filters confirms this: mean NIS
+1.992--1.997 per test, within the $\chi^2(2)$ 95\% confidence bound for the
+pooled sample size, not the $\chi^2(3)$ bound. This is a structural property
+of any single-vector attitude measurement, not specific to this project's
+filter implementation.
+
+\section{Mahalanobis vs.\ Euclidean Gate -- Full Analysis}
+\label{app:maha}
+
+\textbf{Setup.} The MTB contamination test injects a fixed-direction,
+fixed-magnitude contamination vector into the magnetometer reading for a 30~s
+window. Five filters run identically otherwise: clean, MTB with no gate, MTB
+with a dynamic Euclidean $3\sigma$ gate ($|y-\hat v| > 3\sqrt{\mathrm{tr}(S)}$,
+$S$ recomputed from the filter's current $P$ every step), MTB with a
+Mahalanobis gate ($d^2 > \chi^2_{0.9973,3} = 14.16$), and MTB with an
+NIS-inflation soft gate.
+
+\begin{table}[t]
+  \centering
+  \caption{Error during the firing window (deg)}
+  \begin{tabular}{@{}lrrr@{}}
+    \toprule
+     & $b_1$ & $b_2$ & $b_3$ \\
+    \midrule
+    Clean & 0.2113 & $-0.3372$ & 0.6221 \\
+    MTB, no gate & $-1.5940$ & 0.8122 & 3.3032 \\
+    MTB, Euclidean gate & 0.1371 & $-0.3700$ & $-0.2352$ \\
+    MTB, Mahalanobis gate & 0.0799 & $-0.1857$ & $-1.2961$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[t]
+  \centering
+  \caption{NIS, quiet baseline vs.\ during the pulse}
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+     & Quiet & During pulse \\
+    \midrule
+    Clean & 1.962 & 3.611 \\
+    MTB, no gate & 2.006 & 31.493 \\
+    MTB, Mahalanobis (pre-gate) & 6.567 & 68.254 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+False-rejection rate outside the pulse: Euclidean 175/2081 (8.4\%);
+Mahalanobis 272/2081 (13.1\%). Both gates reject 6/6 pulse steps.
+
+\textbf{Why Mahalanobis loses.} $S^{-1}$ weights each direction of the
+innovation by its inverse variance. The direction where $S$ is smallest is
+along $\hat v$ itself -- exactly the direction $H$'s null space removes the
+state-estimate uncertainty's contribution to $S$, leaving only sensor noise
+$R$. Mahalanobis amplifies ordinary noise on precisely this structurally
+uninformative axis, inflating $d^2$ on clean steps and over-triggering the
+gate. This is compounded by a feedback loop shared with the Euclidean gate: a
+false rejection skips the correction step, so $P$ stays inflated, growing
+the next residual (and threshold) together.
+
+\textbf{Attempted fixes that did not close the gap.} Correcting the
+$\chi^2$ comparison to the true df=2 threshold (11.83 instead of 14.16) made
+false rejections \emph{worse} (291/2081) -- it only tightens the cutoff,
+without touching the per-axis $1/S$ weighting that causes the amplification.
+Projecting the innovation onto the 2 directions $H$ spans before computing
+$d^2$ helped slightly (282/2081) but still underperformed Euclidean's
+175/2081. The weakness is structural, not a labeling error in the degrees of
+freedom. Decision: keep the Euclidean gate for this sensor.
+
+\section{Persistent Bias and Cross-Sensor Observability}
+\label{app:bias}
+
+A fixed magnetometer calibration bias is held constant from $t=0$, magnitude
+swept from $0^\circ$ to $20^\circ$ (up to $40\times$ the sensor noise,
+$\sigma_{mag}=0.5^\circ$). Single-sensor steady-state NIS: flat at
+$\sim$2.0 for every bias magnitude tested -- only the first few steps spike
+(NIS 86, 33, 15, \ldots at a $20^\circ$ bias) before decaying back to
+$\sim$2 within $\sim$20 steps, as the filter converges to absorb the bias
+into the attitude estimate.
+
+\begin{table}[t]
+  \centering
+  \caption{Steady-state NIS, magnetometer (biased) + sun sensor (clean)}
+  \label{tab:bias-redundancy}
+  \begin{tabular}{@{}lrrr@{}}
+    \toprule
+    Bias (deg) & Mag NIS & Sun NIS & Combined \\
+    \midrule
+    0 (sanity) & 2.028 & 1.991 & 4.020 \\
+    0.5 & 2.116 & 2.019 & 4.135 \\
+    2.5 & 4.232 & 2.686 & 6.918 \\
+    5.0 & 11.098 & 4.848 & 15.946 \\
+    10.0 & 40.469 & 14.075 & 54.544 \\
+    20.0 & 173.350 & 55.550 & 228.900 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+With a second, independent, unbiased sensor added (sun sensor,
+$\sigma_{sun}=0.2^\circ$), steady-state NIS climbs monotonically with the
+bias on \emph{both} channels (Table~\ref{tab:bias-redundancy}). The unbiased
+sun sensor's own NIS rises because the filter's single attitude state must
+compromise between what the biased magnetometer implies and what the clean
+sun sensor implies -- neither residual can be driven to zero simultaneously
+once they disagree. This is the overdetermined system becoming observable
+as non-vanishing steady-state residual on both channels, not just the
+biased one.
+
+\textbf{Not implemented here, proposed as the correct fix (what TRMM itself
+did): cross-calibration via the rotation-invariant dot product.} For any
+proper rotation, the angle between two measured vectors
+($v_{B1}\cdot v_{B2}$) equals the angle between their known inertial
+references ($v_{N1}\cdot v_{N2}$), independent of attitude. A persistent
+disagreement between these two angles -- rather than between either sensor
+and the filter's own estimate -- isolates a sensor miscalibration from an
+attitude error directly. NIS-driven $R$-inflation would reduce the
+practical impact of the bias but not diagnose it: it perpetually down-weights
+the bad sensor without ever learning its actual offset.
+
+\section{Reaction-Wheel Allocation, Saturation, and the Mass/Inertia Case Study}
+\label{app:rw}
+
+\textbf{Allocation.} Given commanded body torque $u_{cmd}$,
+\begin{equation}
+  \tau_{rw,cmd} = \mathrm{clip}\!\left(\mathrm{pinv}(A^T)\, u_{cmd},\, \pm\tau_{max}\right)
+\end{equation}
+where $A$ is the $4\times3$ matrix of normalized wheel spin axes
+$(1,1,1)/\sqrt3$, $(1,-1,-1)/\sqrt3$, $(-1,1,-1)/\sqrt3$,
+$(-1,-1,1)/\sqrt3$. $\mathrm{pinv}(A^T)$ is the Moore-Penrose pseudoinverse,
+distributing $u_{cmd}$ across the redundant (4-actuator, 3-DOF) pyramid in
+the least-squares sense.
+
+\textbf{Saturation (fixed logic).} For wheel $i$, speed $w_i$, commanded
+torque $\tau_i$:
+\begin{equation}
+  \tau_{i}^{actual} =
+  \begin{cases}
+    \tau_i & |w_i| < w_{max} \\
+    \tau_i & \mathrm{sign}(\tau_i) \neq \mathrm{sign}(w_i) \quad \text{(decelerating)} \\
+    0 & \text{otherwise (blocked)}
+  \end{cases}
+\end{equation}
+The original logic zeroed $\tau_i^{actual}$ unconditionally once
+$|w_i| \geq w_{max}$, including decelerating torque -- a permanent lockout
+once any wheel saturated. The middle branch is the fix. Wheel speed updates
+as $w_i \mathrel{+}= (\tau_i^{actual}/J_{rw})\,dt$, clipped to $\pm w_{max}$.
+Actual body torque is $A_{misaligned}^T \tau^{actual}$, where
+$A_{misaligned}$ applies a fixed per-wheel alignment error ($10^\circ$ random
+tilt per axis, seeded for reproducibility).
+
+\textbf{Mass/inertia mismatch case study.} The estimation subsystem's
+spacecraft model, $I_b = \mathrm{diag}(10.0, 5.0, 7.5)\ \mathrm{kg{\cdot}m^2}$,
+and the actuation subsystem's independently-developed wheel-sizing model
+(derived for a 2.6~kg CubeSat, $I\approx0.00257\ \mathrm{kg{\cdot}m^2}$ per
+axis) were developed and tested in isolation, each passing its own tests,
+with no check that the two referred to the same physical body. Per-axis
+ratios: $10/0.00257\approx3891$, $5/0.00257\approx1946$,
+$7.5/0.00257\approx2918$ -- a $\sim$1900--3900$\times$ mismatch.
+
+Wiring the actuation subsystem's existing (CubeSat-sized) wheels into the
+estimation subsystem's (much larger) plant produced near-total loss of
+control: mean attitude error $127^\circ$, wheels pinned at maximum speed for
+nearly the entire run, actual delivered torque near zero.
+
+A single shared parameter file now defines $I_b$ once, used by both
+subsystems. Reaction-wheel sizing was re-grounded for the real body:
+$\tau_{max}=0.025\ \mathrm{N{\cdot}m}$, $\mathrm{RPM}_{max}=6000$
+($w_{max}=628.3\ \mathrm{rad/s}$), $H_{max}=0.4\ \mathrm{N{\cdot}m{\cdot}s}$
+target momentum capacity, $J_{rw}=H_{max}/w_{max}=6.37\times10^{-4}\
+\mathrm{kg{\cdot}m^2}$. Sanity check: a $90^\circ$ slew in $\sim$60~s at
+$I\sim10\ \mathrm{kg{\cdot}m^2}$ demands $\sim$0.26~N$\cdot$m$\cdot$s of
+momentum, comfortably under the 0.4~N$\cdot$m$\cdot$s budget. Controller
+timing was retuned accordingly ($T_{settle}$: 6~s~$\to$~30~s, $\zeta$:
+0.707~$\to$~0.9) -- the old settling time demanded far more torque than a
+reasonably-sized wheel can deliver at this inertia. Re-integrated, mission
+mode returns to the Section~V results: no lockup, wheels at $\leq$76\% of
+budget.
+
+\section{MEKF Formulation}
+\label{app:mekf}
+
+State: attitude quaternion $q$ (propagated directly) plus a 6-element error
+state $x=[\delta\theta_{1:3}, \delta b_{1:3}]$ -- small-angle attitude error
+and gyro bias error, both reset to zero after every correction.
+
+\textbf{Propagate} (gyro rate $\omega_{meas}$, current bias estimate $b$):
+\begin{align}
+  \hat\omega &= \omega_{meas} - b \\
+  q &\leftarrow \Xi(\hat\omega,dt)\,q \quad\text{(renormalized)} \\
+  \Phi &= \begin{bmatrix}\Phi_{rot}(\hat\omega,dt) & -dt\,I \\ 0 & I\end{bmatrix} \\
+  Q &= \begin{bmatrix}
+    (\sigma_v^2 dt + \tfrac{\sigma_u^2 dt^3}{3})I & -\tfrac{\sigma_u^2 dt^2}{2}I \\
+    -\tfrac{\sigma_u^2 dt^2}{2}I & \sigma_u^2 dt\,I
+  \end{bmatrix} \\
+  P &\leftarrow \Phi P \Phi^T + Q
+\end{align}
+$\sigma_v$: gyro angle random walk. $\sigma_u$: gyro bias rate random walk.
+$\Phi_{12}=-dt\,I$ is the small-angle ($\omega\, dt$ tiny, $\sim10^{-4}$
+rad/step here) approximation of the exact rotation-bias coupling integral;
+$Q$ is the standard closed-form discretization for a 2-state
+(angle, rate-bias) random-walk pair \cite{cm}.
+
+\textbf{Correct} (vector measurement $y$, known inertial reference $v_N$):
+\begin{align}
+  \hat v &= A(q)\,v_N \\
+  H &= [\,[\hat v\times]\ \ 0\,] \\
+  S &= HPH^T + R, \quad R=\sigma^2 I \\
+  K &= PH^T S^{-1} \\
+  \delta x &= K(y-\hat v), \quad \delta\theta,\delta b = \delta x_{1:3},\delta x_{4:6} \\
+  q &\leftarrow \delta q(\delta\theta)\otimes q \quad\text{(renormalized, reset)} \\
+  b &\leftarrow b+\delta b \\
+  P &\leftarrow (I-KH)P(I-KH)^T + KRK^T \quad\text{(Joseph form)}
+\end{align}
+
+A star-tracker (full-attitude) measurement uses $H=[I_3\ \ 0]$ directly
+instead of a skew matrix, since it observes the complete attitude rather
+than a single direction.
+
+\end{document}

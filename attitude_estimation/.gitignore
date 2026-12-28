@@ -2,5 +2,6 @@ references/
 __pycache__/
 \spacecraft
 INTERVIEW_PREP.md
+ATTITUDE_ESTIMATION_NOTES.md
 log_control_on_estimate.csv
 log_control_on_truth.csv

@@ -1,0 +1,16 @@
+\begin{tikzpicture}[
+    x={(-0.55cm,-0.32cm)}, y={(1cm,0cm)}, z={(0cm,1cm)},
+    >=latex, thick, scale=1.5
+  ]
+  % Body axes
+  \draw[->, gray] (0,0,0) -- (1.3,0,0) node[below]{$x_B$};
+  \draw[->, gray] (0,0,0) -- (0,1.3,0) node[right]{$y_B$};
+  \draw[->, gray] (0,0,0) -- (0,0,1.3) node[above]{$z_B$};
+
+  % 4 wheel axes: pyramid, (+-1,+-1,+-1)/sqrt(3), one sign-pattern per wheel
+  \def\s{0.816}
+  \draw[->, blue] (0,0,0) -- (\s,\s,\s) node[above right, font=\scriptsize]{RW1};
+  \draw[->, red] (0,0,0) -- (\s,-\s,-\s) node[below right, font=\scriptsize]{RW2};
+  \draw[->, green!50!black] (0,0,0) -- (-\s,\s,-\s) node[below left, font=\scriptsize]{RW3};
+  \draw[->, orange!80!black] (0,0,0) -- (-\s,-\s,\s) node[above left, font=\scriptsize]{RW4};
+\end{tikzpicture}
