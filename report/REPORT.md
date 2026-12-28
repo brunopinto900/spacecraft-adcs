@@ -97,6 +97,13 @@ just its point estimate. Failure-mode scenarios (Appendices B, C, G) are
 modeled after a documented flight anomaly (TRMM's Kalman filter [3]) rather
 than invented.
 
+**Scope.** The magnetic field model is a tilted-dipole approximation, not
+the full IGRF; the orbit is circular two-body Keplerian, without J2 or
+drag; reaction-wheel desaturation (momentum management) is not
+implemented. None of these affect the findings in Sections 3-5, which are
+properties of the estimator and fault-detection logic, not of the
+environment model.
+
 ### 2.1 Orbital Reference Frames
 
 Nadir-pointing mode is defined relative to the Hill (LVLH) frame, not
@@ -304,14 +311,8 @@ established filter theory: a badly-wrong initial attitude always
 re-converges, but the filter's claimed uncertainty is badly wrong along the
 way unless the initial covariance matches the true error; and a consistent
 NIS does not imply a white innovation -- a fast unmodeled disturbance's
-correlation survives the correction loop largely unchanged.
-
-**Scope.** The magnetic field model is a tilted-dipole approximation, not
-the full IGRF; the orbit is circular two-body Keplerian, without J2 or
-drag; reaction-wheel desaturation (momentum management) is not implemented.
-None of these affect the findings above, which are properties of the
-estimator and fault-detection logic, not of the environment model. Planned
-next steps: a Monte Carlo NEES/NIS consistency sweep across all existing
+correlation survives the correction loop largely unchanged. Planned next
+steps: a Monte Carlo NEES/NIS consistency sweep across all existing
 failure-mode tests, and merging a separate magnetic-torquer-bar desaturation
 project into this stack.
 
