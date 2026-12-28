@@ -37,7 +37,7 @@ sensor failure modes, and fault-detection design tradeoffs.
 
   <p align="center"><img src="results/persistent_bias_redundancy.png" alt="Persistent bias redundancy" width="600"></p>
 
-Full derivations, worked examples, and numbers: see [`report/REPORT.md`](../report/REPORT.md), Appendices A-C.
+Full derivations, worked examples, and numbers: see [`report/REPORT.md`](../report/REPORT.md), Appendices A-H.
 
 ## The MEKF, briefly
 
