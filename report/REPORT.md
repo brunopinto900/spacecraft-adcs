@@ -7,11 +7,16 @@ and tested as a closed loop: a Multiplicative Extended Kalman Filter (MEKF)
 estimates 3-axis attitude from gyro and vector-sensor measurements, a PD
 controller converts that estimate into a torque command, and a 4-wheel
 reaction-wheel pyramid converts the torque command into motion. The system is
-used to test, rather than assume, three standard claims: that a single-vector
-sensor's innovation is chi-squared with 3 degrees of freedom, that Mahalanobis
-gating dominates a simple Euclidean gate for fault detection, and that a
-single sensor can detect its own persistent miscalibration. All three are
-shown false under the conditions tested here.
+used to test, rather than assume, six standard claims about this kind of
+filter: that a single-vector sensor's innovation is chi-squared with 3
+degrees of freedom; that Mahalanobis gating dominates a simple Euclidean gate
+for fault detection; that a single sensor can detect its own persistent
+miscalibration; that a multiplicative and an additive quaternion EKF differ
+in accuracy; that a filter which eventually re-converges from a bad initial
+attitude is therefore consistent along the way; and that checking the
+innovation's magnitude (NIS) is enough to certify it well-behaved. All six
+are shown false, or false in the way usually assumed, under the conditions
+tested here.
 
 ## 1. Introduction
 
@@ -25,7 +30,7 @@ reaction-wheel torque allocation -- and uses an isolated per-subsystem test
 suite to find where each layer's standard assumptions hold and where they do
 not.
 
-This work makes three contributions:
+This work makes six contributions:
 
 1. A single-vector sensor's innovation has 2 real degrees of freedom, not the
    textbook 3, because its measurement matrix and its noise model share the
@@ -36,6 +41,16 @@ This work makes three contributions:
    generalization performs better.
 3. A single sensor cannot detect its own constant bias; a second, independent
    sensor can, because the problem only becomes overdetermined with two.
+4. A multiplicative and a naive additive EKF produce numerically identical
+   estimates at these noise levels; the MEKF's real advantage is structural
+   (a full-rank error covariance), not accuracy.
+5. A badly-wrong initial attitude is always eventually recovered, but the
+   filter's own claimed uncertainty is badly wrong along the way unless the
+   initial covariance matches the true initial error -- recovering and being
+   consistent while recovering are different properties.
+6. NIS (innovation magnitude) being correct does not imply the innovation is
+   white; a fast unmodeled disturbance's autocorrelation survives the
+   correction loop essentially unchanged.
 
 Full derivations and detailed per-test numeric results are in the appendices;
 the main body states what was tested and what was found.
@@ -278,15 +293,21 @@ peak marked at each mode switch.*
 
 ## 6. Conclusion
 
-A from-scratch MEKF/reaction-wheel ADCS stack tests three standard
-assumptions against simulated data; each is shown false under the tested
-conditions: single-vector NIS is chi-squared(2) not (3);
-Mahalanobis gating underperforms a Euclidean gate on this sensor's structure;
-and single-sensor NIS is structurally blind to persistent bias, while
-two-sensor redundancy restores it. Planned next steps:
-a Monte Carlo NEES/NIS consistency sweep across all existing failure-mode
-tests, and merging a separate magnetic-torquer-bar desaturation project into
-this stack.
+A from-scratch MEKF/reaction-wheel ADCS stack tests six standard assumptions
+against simulated data; each is shown false, or false in the way usually
+assumed, under the tested conditions: single-vector NIS is chi-squared(2) not
+(3); Mahalanobis gating underperforms a Euclidean gate on this sensor's
+structure; single-sensor NIS is structurally blind to persistent bias, while
+two-sensor redundancy restores it; a multiplicative and an additive EKF are
+numerically equivalent here, with the MEKF's real advantage being a
+structurally full-rank covariance rather than accuracy; a badly-wrong initial
+attitude always re-converges, but the filter's claimed uncertainty is badly
+wrong along the way unless the initial covariance matches the true error; and
+a consistent NIS does not imply a white innovation -- a fast unmodeled
+disturbance's correlation survives the correction loop largely unchanged.
+Planned next steps: a Monte Carlo NEES/NIS consistency sweep across all
+existing failure-mode tests, and merging a separate magnetic-torquer-bar
+desaturation project into this stack.
 
 ## References
 
