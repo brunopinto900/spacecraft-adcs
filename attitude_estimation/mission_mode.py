@@ -987,7 +987,7 @@ def run_simulation(use_estimate_for_control=True, seed=0):
 def save_log_csv(hist, path):
     """Flatten one run_simulation() history dict into a CSV log. All analysis and
     plotting lives in analyze_main_results.py, which reads these logs back in --
-    main.py's only job is to run the loop and write the data."""
+    mission_mode.py's only job is to run the loop and write the data."""
     n = len(hist['time'])
     cols = {
         'time': hist['time'],

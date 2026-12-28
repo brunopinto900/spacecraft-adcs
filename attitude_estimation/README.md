@@ -34,7 +34,8 @@ This project includes a set of tests to ensure that the code works as expected. 
 To run the tests, write in the terminal: "pytest -v"
 
 ## Running the Script
-To run the main simulation script, execute the following command in the terminal: python3 main.py
+To run the main simulation script, execute the following command in the terminal: python3 mission_mode.py
+(or from the repo root: python3 main.py, a thin entry point that calls this)
 
 ## Configure Simulation
 The configuration file config.py contains key parameters for the simulation. These parameters control various aspects of the satellite's behavior, orbit, and visualizations. Here's a breakdown of each parameter:

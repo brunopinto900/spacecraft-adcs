@@ -12,7 +12,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np
-from main import MRP2DCM, DCM2MRP, dcm2quat
+from mission_mode import MRP2DCM, DCM2MRP, dcm2quat
 from mekf_vs_ekf import A_of_q
 
 np.set_printoptions(precision=4, suppress=True)

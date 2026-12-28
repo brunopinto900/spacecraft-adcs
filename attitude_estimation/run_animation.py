@@ -1,10 +1,11 @@
-"""Standalone 3D animation viewer: loads a main.py CSV log and reconstructs what
-animate3D.animate() needs (it isn't logged directly -- main.py only logs the MEKF
-state history, not DCMs/GEO position, which are cheap to recompute from it)."""
+"""Standalone 3D animation viewer: loads a mission_mode.py CSV log and reconstructs
+what animate3D.animate() needs (it isn't logged directly -- mission_mode.py only
+logs the MEKF state history, not DCMs/GEO position, which are cheap to recompute
+from it)."""
 import sys
 import numpy as np
 
-from main import MRP2DCM, orbitalElements2Inertial
+from mission_mode import MRP2DCM, orbitalElements2Inertial
 from config import r_GEO, mu
 from animate3D import animate
 from analyze_main_results import load_log
@@ -24,7 +25,7 @@ estimated_DCM_history = np.array([MRP2DCM(s) for s in hist['est_sigma']])
 DCM_error_history = np.array([MRP2DCM(e) for e in hist['attitudeError']])
 
 # GEO relay satellite position: deterministic circular orbit, same initial condition
-# and rate as main.py's run_simulation() -- not logged, so recomputed from time.
+# and rate as mission_mode.py's run_simulation() -- not logged, so recomputed from time.
 theta_dot_GEO = np.sqrt(mu / r_GEO**3)
 angles_GEO0 = np.array([0.0, 0.0, 250 * np.pi / 180.0])
 inertialPosGEO_history = np.array([

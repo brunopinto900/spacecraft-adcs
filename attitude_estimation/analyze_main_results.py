@@ -1,14 +1,14 @@
 """
-Reads the CSV logs written by main.py (log_control_on_estimate.csv,
+Reads the CSV logs written by mission_mode.py (log_control_on_estimate.csv,
 log_control_on_truth.csv) and does all the true-vs-estimated attitude/control
-analysis and plotting. Kept separate from main.py so main.py's only job is to
-run the simulation loop and write data.
+analysis and plotting. Kept separate from mission_mode.py so mission_mode.py's
+only job is to run the simulation loop and write data.
 """
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 
-from main import MRP2DCM, mrp_to_quat_scalarLast
+from mission_mode import MRP2DCM, mrp_to_quat_scalarLast
 from mekf_vs_ekf import angle_between_deg, quat_mul, quat_inv
 from config import INIT, SUN_MODE, NADIR_MODE, COMMS_MODE
 
