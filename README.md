@@ -7,6 +7,15 @@ propagation, mode switching, and closed-loop MEKF-driven control.
 
 ![Mission-mode animation](attitude_estimation/spacecraft_animation_smooth.gif)
 
+## How to Run
+
+```bash
+pip install numpy pandas matplotlib scipy
+python3 main.py                              # mission mode (orbit + MEKF estimation + reaction wheels)
+python3 attitude_estimation/mission_mode.py  # same thing, run directly
+python3 reaction_wheels/demo.py              # standalone reaction-wheel actuator demo
+```
+
 ## Structure
 
 This repo is three independent-but-complementary projects, each runnable and
@@ -28,9 +37,10 @@ documented on its own, plus one integration point:
   no estimation involved -- isolates the control law and actuator model on their
   own. Run with `python3 reaction_wheels/demo.py`.
 
-Reaction-wheel allocation isn't wired into the mission-mode control loop yet
-(mission mode currently applies an idealized commanded torque directly) --
-noted here rather than silently glossed over.
+The mission-mode control loop allocates its commanded torque to the reaction-wheel
+pyramid (saturation and misalignment included) rather than applying an idealized
+torque directly. Spacecraft mass/inertia and wheel sizing are shared between
+`attitude_estimation/` and `reaction_wheels/` via the repo-root `spacecraft_params.py`.
 
 **Quaternion convention note**: `attitude_estimation/` uses scalar-last
 `[qx, qy, qz, qw]`; `reaction_wheels/` uses scalar-first `[q0, q1, q2, q3]`. Not a
@@ -65,12 +75,6 @@ going in (full derivations and numbers in
   NIS on *both* channels -- the general principle behind every fault-detection
   scheme here: redundancy, not cleverer math on one channel, is what makes
   persistent bias observable at all.
-
-## Requirements
-
-```bash
-pip install numpy pandas matplotlib scipy
-```
 
 ## References
 
