@@ -96,7 +96,10 @@ spacecraft-adcs/
 | `spacecraft_params.py` | Shared mass/inertia definition | -- |
 
 Each subproject's README covers its own findings, config, and test suite in
-depth -- this page is the map, not the manual.
+depth -- this page is the map, not the manual. For the full write-up as a
+paper (same findings, IEEE two-column format, derivations in the appendices),
+see [`report/report.pdf`](report/report.pdf); a Markdown version is at
+[`report/REPORT.md`](report/REPORT.md).
 
 ## How to Run
 
