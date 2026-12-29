@@ -30,9 +30,9 @@ A closed-loop spacecraft Attitude Determination and Control System in simulation
 
 One-orbit closed-loop run: attitude error mean 0.18°, 95th percentile 0.47°. No wheel saturates.
 
-## Video of a 3D simulation
+## 3D simulation
 
-[Watch the video](https://raw.githubusercontent.com/brunopinto900/Spacecraft-Attitude-Control-System/main/media/mars_satellite_medium.mp4)
+![Mission-mode 3D simulation](media/mission_mode_animation.gif)
 
 ## Mission modes
 
