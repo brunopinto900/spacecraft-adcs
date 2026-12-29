@@ -4,31 +4,30 @@
 
 A closed-loop spacecraft Attitude Determination and Control System in simulation. A Multiplicative Extended Kalman Filter (MEKF) estimates attitude from gyro and vector-sensor measurements, a PD controller turns the attitude error into a torque command, and a 4-wheel reaction-wheel pyramid delivers the torque on a 350 km LEO orbit. Failure scenarios are modeled after anomalies in NASA's TRMM flight report (Andrews & Bilanow).
 
-**Report:** [REPORT.md](REPORT.md) (derivations, tables and all experiments).
+**Report:** [report/REPORT.md](https://github.com/brunopinto900/spacecraft-adcs/blob/main/report/REPORT.md) (derivations, tables and experiments). A PDF is in [report/report.pdf](https://github.com/brunopinto900/spacecraft-adcs/blob/main/report/report.pdf).
 
-![Mission-mode 3D simulation](media/mission_mode_animation.gif)
+![Mission-mode 3D simulation](https://github.com/brunopinto900/spacecraft-adcs/blob/main/media/mission_mode_animation.gif)
 
 ## Key results
 
 **1. A sensor dropout hurts the nadir axis most.** On a nadir-pointing spacecraft, b1 is only corrected through covariance cross-terms from the b2 and b3 updates. When the Earth sensor drops out, that correction path disappears. Across 50 seeds, the b1 error has a std of 2.2° at dropout end, against 0.1° on b2 and b3, and a 1.7° spread at the end of the run.
 
-![Earth-sensor dropout](attitude_estimation/results/mekf_earth_sensor_dropout.png)
+![Earth-sensor dropout](https://github.com/brunopinto900/spacecraft-adcs/blob/main/attitude_estimation/results/mekf_earth_sensor_dropout.png)
 
 **2. A filter can converge and still report the wrong uncertainty.** With a 40° initial attitude error and an overconfident P₀ (0.5°), the estimate recovers, but NEES reaches about 6100 where it should be near 3.
 
-![Bad initial attitude recovery](attitude_estimation/results/bad_q0.png)
+![Bad initial attitude recovery](https://github.com/brunopinto900/spacecraft-adcs/blob/main/attitude_estimation/results/bad_q0.png)
 
 **3. An overconfident P₀ can lock a gated filter out of its own corrections.** With a 10° initial error and σ₀ = 0.5°, the first correction is rejected and the filter rejects 284 consecutive steps. With a consistent P₀ there are 0 false rejections in 2081 steps. Forcing an update after K consecutive rejections bounds the lockout.
 
-![Gate comparison](attitude_estimation/results/mahalanobis_vs_euclidean_rejection.png)
+![Gate comparison](https://github.com/brunopinto900/spacecraft-adcs/blob/main/attitude_estimation/results/mahalanobis_vs_euclidean_rejection.png)
 
-**Smaller results.**
+**Smaller results**
 - The NIS of a unit-vector sensor is about 2.0, not 3.0, because its innovation has 2 degrees of freedom. A raw 3-D measurement gives 3.0.
 - At matched false-alarm rate, Mahalanobis and Euclidean gates have the same ROC for contamination from 0.5 to 20x the sensor noise.
 - A single sensor cannot detect its own constant bias. A second sensor makes it visible in the NIS.
 - A consistent NIS does not mean the innovation is white.
-
-One-orbit closed-loop run: attitude error mean 0.18°, 95th percentile 0.47°. No wheel saturates.
+- One-orbit closed-loop run: attitude error mean 0.18°, 95th percentile 0.47°. No wheel saturates.
 
 ## Mission modes
 
@@ -41,9 +40,9 @@ Reference attitudes come from Direction Cosine Matrices, the attitude error is a
 
 ## Reaction-wheel actuation
 
-![Reaction wheel maneuver demo](media/cubesat_sim.gif)
+![Reaction wheel maneuver demo](https://github.com/brunopinto900/spacecraft-adcs/blob/main/media/cubesat_sim.gif)
 
-A 4-wheel pyramid delivers the commanded torque via Moore-Penrose pseudoinverse allocation, with per-wheel speed/torque saturation and fault-tolerant reallocation on wheel failure. Details: [reaction_wheels/README.md](reaction_wheels/README.md).
+A 4-wheel pyramid delivers the commanded torque via Moore-Penrose pseudoinverse allocation, with per-wheel speed and torque saturation and fault-tolerant reallocation on wheel failure. Details: [reaction_wheels/README.md](https://github.com/brunopinto900/spacecraft-adcs/blob/main/reaction_wheels/README.md).
 
 ## Quick start
 
@@ -61,7 +60,7 @@ python3 main.py           # mission-mode simulation
 
 ## Reproducing the experiments
 
-Each report table and figure comes from one script. Seeds are fixed in each script.
+Most report tables and figures come from one script each, with fixed seeds.
 
 | Report section | Script |
 |---|---|
@@ -75,13 +74,11 @@ Each report table and figure comes from one script. Seeds are fixed in each scri
 | Sec. 3.4: dropout, 50 seeds | `mekf_earth_sensor_dropout_monte_carlo.py` |
 | Sec. 5: mission-mode run | `main.py` |
 
-Persistent bias (App. C), NIS Monte Carlo (Sec. 3.5) and filter consistency (App. F): [add script names].
-
 ## Repository layout
 
 ```
 main.py                  mission-mode simulation
-spacecraft_params.py     spacecraft inertia/mass shared by both subprojects
+spacecraft_params.py     spacecraft inertia and mass shared by both subprojects
 attitude_estimation/     MEKF, failure-mode tests, results/, and the pytest suite (tests/)
 reaction_wheels/         reaction-wheel dynamics, controller, and allocation/saturation
 report/                  REPORT.md, the LaTeX source, and report.pdf
@@ -111,3 +108,7 @@ Everything is simulated. The magnetic field is a tilted dipole, the orbit is cir
 ## Credits
 
 Failure scenarios are modeled after S. F. Andrews and S. Bilanow, "Recent Flight Results of the TRMM Kalman Filter," NASA Goddard Space Flight Center ([NTRS 20020087949](https://ntrs.nasa.gov/citations/20020087949)).
+
+## License
+
+MIT. See `LICENSE`.
