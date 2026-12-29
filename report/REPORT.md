@@ -41,11 +41,17 @@ This work makes three primary contributions:
    textbook 3, because its measurement matrix and its noise model share the
    same null direction.
 2. Mahalanobis gating, the theoretically correct fault-detection statistic,
-   buys nothing over a plain Euclidean gate on the same disturbance once the
-   filter's initial covariance honestly matches its initial attitude error:
-   both gates reject identically, with zero false rejections. An
-   under-confident initial covariance, not gate choice, is what causes
-   false rejections, by locking the filter out of its own first correction.
+   buys no detection advantage over a plain Euclidean gate on this sensor:
+   an ROC comparison at matched false-alarm rate (the only comparison that
+   isolates gate choice from threshold choice) is statistically
+   indistinguishable between the two gates across contamination magnitudes
+   from 0.5 to 20x the sensor noise. The apparent gap at the gates'
+   originally-specified thresholds is not a gate-choice effect either:
+   Euclidean's nominal `3*sqrt(tr(S))` threshold runs ~270x more
+   conservative than its name suggests in practice, and an under-confident
+   initial covariance locks *either* gate out of its own first correction
+   identically, producing a long, gate-independent false-rejection episode
+   that is purely an initialization problem.
 3. A single sensor cannot detect its own constant bias; a second, independent
    sensor can, because the problem only becomes overdetermined with two.
 
@@ -150,13 +156,17 @@ into the quaternion via the exact axis-angle map `delta_q(dtheta) =
 [axis*sin(|dtheta|/2), cos(|dtheta|/2)]`. Full
 equations: Appendix E.
 
-Each vector sensor's measurement is generated as `y = A(q_true) v_N + n`,
+Each vector sensor's measurement is generated from the true body-frame
+direction `v_true = A(q_true) v_N` as `y = v_true + (eta x v_true)`,
 renormalized to a unit vector, where `v_N` is the sensor's known inertial
 reference (Sun direction, Earth/nadir direction, or magnetic field
-direction) and `n` is isotropic Gaussian noise sized to the sensor's
-accuracy (Appendix H). Renormalizing leaves only the tangential component
-of `n` (Appendix A), so the sensor's accuracy spec is directly the per-axis
-noise standard deviation used in both simulation and the filter's `R`.
+direction) and `eta` is isotropic Gaussian noise, `eta ~ N(0, sigma^2 I)`,
+sized to the sensor's accuracy (Appendix H). The cross product makes the
+perturbation `n = eta x v_true` tangential to `v_true` by construction (not
+as a side effect of renormalizing an originally-isotropic additive noise
+draw, Appendix A); renormalizing afterward restores unit length exactly, so
+the sensor's accuracy spec `sigma` is directly the per-axis noise standard
+deviation used in both simulation and the filter's `R`.
 
 ### 3.2 Case Study: MTB Contamination and Fault Detection
 
@@ -211,21 +221,31 @@ TRMM sun-interference failure mode [3]); corrections are skipped, but
 is only ever corrected indirectly, riding on the correlations the b2/b3
 corrections seed in `P`.
 
-**Result.** The static spacecraft's error grows comparably on all three axes
-during the dropout and converges evenly after reacquisition. The
-nadir-pointing spacecraft's b1 axis spikes far higher during the dropout and
-recovers much more slowly, because the dropout removes the only mechanism
-available to correct it:
+**Result (50-seed Monte Carlo, `mekf_earth_sensor_dropout_monte_carlo.py`).**
+The static spacecraft's error does *not* grow comparably on all three axes:
+b2 is the largest-magnitude axis in 49/50 seeds, with a standard deviation
+(2.60 deg at dropout end) roughly 3.5x b1's and 11x b3's. This is not
+seed noise averaging out; it is geometric and reproducible, since the fixed
+dropout window sits at the same point in the orbit (hence the same
+Earth-direction/body-axis geometry) every seed. The nadir-pointing
+spacecraft's b1 axis spikes far higher during the dropout and recovers much
+more slowly, because the dropout removes the only mechanism available to
+correct it:
 
 ![Earth-sensor dropout](../attitude_estimation/results/mekf_earth_sensor_dropout.png)
 
-| Time | Static b1/b2/b3 [deg] | Nadir b1/b2/b3 [deg] |
+| Time | Static: mean b1/b2/b3 [deg] (std) | Nadir: mean b1/b2/b3 [deg] (std) |
 |---|---|---|
-| Dropout ends (t=2500s) | -1.14 / -4.38 / 0.32 | 6.11 / -0.17 / -0.09 |
-| +500 s | 0.74 / -2.86 / -0.28 | 2.90 / 0.01 / -0.03 |
-| End of run (t=5490s) | -0.03 / 0.94 / -0.04 | 0.49 / 0.09 / -0.04 |
+| Dropout ends (t=2500s) | -0.14/-0.60/0.05 (0.74/2.60/0.23) | 0.41/-0.01/-0.01 (2.18/0.10/0.10) |
+| +500 s (t=3000s) | 0.09/-0.41/-0.02 (0.65/2.32/0.22) | 0.50/-0.02/0.02 (1.93/0.10/0.07) |
+| End of run (t=5490s) | -0.02/-0.26/0.02 (0.08/1.83/0.09) | -0.03/0.02/0.02 (1.72/0.10/0.09) |
 
-Full scenario setup: Appendix G.
+Nadir-pointing b1's end-of-run std (1.72 deg) against its own near-zero
+mean (-0.03 deg) means individual seeds do not reliably converge to a
+small residual by end of run; the single-seed figure's apparent clean
+recovery (b1=0.49 deg at t=5490s) is one draw from a much wider spread,
+not the typical case. Full scenario setup and the single-seed figure
+above: Appendix G.
 
 ### 3.5 NIS Consistency: E[NIS] = 2, Not 3
 
@@ -333,9 +353,13 @@ rather than a new discovery, demonstrated here concretely rather than
 assumed: unit-vector-sensor NIS is chi-squared(2) not (3), because a unit
 vector carries only 2 real degrees of freedom (a direct, non-unit-vector
 measurement is confirmed chi-squared(3)-consistent by contrast); Mahalanobis
-gating buys nothing over a Euclidean gate once initial covariance honestly
-matches initial error (an under-confident one locks either gate out of
-every correction, independent of gate choice); and single-sensor NIS is
+gating buys no detection advantage over a Euclidean gate at matched
+false-alarm rate, across contamination magnitudes from 0.5 to 20x sensor
+noise (the two gates' ROC curves are statistically indistinguishable); the
+apparent gap at their original, mismatched thresholds is explained by
+Euclidean running ~270x more conservative than its nominal rate, and by an
+under-confident initial covariance locking either gate out of every
+correction identically, independent of gate choice; and single-sensor NIS is
 structurally blind to persistent bias, an expected consequence of the bias
 and the attitude error being unobservable from one vector alone, while
 two-sensor redundancy restores it. Two further consistency checks confirm, rather than overturn,
@@ -375,11 +399,27 @@ directions, 1 structurally null direction along v_hat itself.*
 
 The tangential noise model used to *generate* the simulated measurement is
 `n = eta x v_hat`, `eta` small and isotropic; by construction, `n` also has
-no component along `v_hat`. The innovation `y - v_hat_pred` therefore has an
-identically-zero component along `v_hat` regardless of the filter's actual
-error, for any run, not just in expectation. The exact covariance of this
-tangential noise model is rank-2: `R_tangent = sigma^2 (I - v_hat v_hat^T)`,
-a projector onto the tangent plane scaled by the sensor's noise variance.
+no component along the *true* `v_hat`. The innovation actually computed by
+the filter, `y - v_hat_pred`, uses the *predicted* `v_hat_pred`, which
+differs from the true `v_hat` by the filter's own attitude error; the
+component along `v_hat_pred` is therefore zero only to first order (the
+leakage is second order in that error, `~delta^2/2`). The exact covariance
+of the tangential noise model relative to the true `v_hat` is rank-2:
+`R_tangent = sigma^2 (I - v_hat v_hat^T)`, a projector onto the tangent
+plane scaled by the sensor's noise variance.
+
+**How much does the leakage actually matter?** `open_loop_innovation_log.py`
+runs a clean, always-correcting filter (50 seeds, matched initial
+covariance) and compares the full 3x3 Mahalanobis `d^2` against a 2x2
+version built from an explicit tangent-plane projection (`T` with
+`T @ v_hat_pred = 0`, `H2 = T @ H`, `R2 = sigma^2 I2`), which has no `v_hat`
+axis at all. In steady state (excluding the initial-transient warm-up), the
+two statistics agree closely: max `|d2_3x3 - d2_2x2| = 0.029`, median
+`6.2e-5`, with 6.1% of steps differing by more than `1e-3` (never by much).
+During the initial 10 deg-error transient, before the small-angle
+approximation underlying the leakage argument is valid, the difference is
+much larger (max `0.94`): the "leakage is negligible" claim holds in
+steady state, not during large-angle recovery.
 
 The filter itself, however, uses the simpler isotropic `R = sigma^2 I`
 (full rank 3), not `R_tangent` -- this is an approximation, not a bug: since
@@ -402,12 +442,15 @@ check (Section 3.5) across four independent clean filters confirms this:
 mean NIS 1.992-1.997 per test, all within the chi-squared(2) 95% confidence
 bound for the pooled sample size, not within the chi-squared(3) bound.
 
-This is a structural property of a *unit-vector* attitude measurement
-specifically -- the null space comes from `H = [v_hat x]` and from
-discarding the sensor's raw magnitude at renormalization, not from "a
-magnetometer" or "a vector sensor" in general. A direct (non-unit-vector)
-3D measurement with isotropic noise and no structural null space is
-chi-squared(3)-consistent, as confirmed by a control case with `H = I`:
+The degrees of freedom are the rank of the innovation covariance `S`, not
+the length of the measurement vector: this is a structural property of a
+*unit-vector* attitude measurement specifically -- the null space comes
+from `H = [v_hat x]` and from discarding the sensor's raw magnitude at
+renormalization, not from "a magnetometer" or "a vector sensor" in general.
+A raw (non-unit-vector) magnetometer measurement in physical units (uT),
+fed to a filter that estimates the field vector directly rather than a
+unit direction, has `H = I` (full rank) and isotropic sensor noise, hence
+no structural null space; `rank(S) = 3`, confirmed by a control case:
 mean NIS = 3.013, within the chi-squared(3) 95% bound [2.970, 3.030].
 
 **Innovation whiteness.** NIS checks the innovation's *magnitude*; a
@@ -471,8 +514,20 @@ covariance throughout; nominal rate is ~0.27% of 2081 = ~5.6 steps):
 | R-inflation (soft gate, 2-sigma trigger) | 6/6 inflated | 6/2081 inflated |
 
 All variants reject the pulse cleanly and sit at or near the nominal ~5.6
-false-alarm count outside it; the spread among them (0, 2, 7) is ordinary
-run-to-run variation at this sample size, not a structural ranking. Tightening
+false-alarm count outside it in this single run; at N=2081 the spread among
+them (0, 2, 7) is not resolvable from run-to-run variation alone. A much
+larger sample (`empirical_vs_nominal_far_test.py`, 50 seeds, 104,300
+steady-state steps, nominal target FAR 0.27%) resolves it: Euclidean's
+empirical FAR is 0.001% (1/104,300) -- about 270x *below* nominal, confirming
+its `3*sqrt(tr(S))` threshold is far more conservative than a true 3-sigma
+bound in practice. Mahalanobis at the (wrong) `chi2(df=3)` threshold gives
+0.099%, also conservative but less so. Mahalanobis at the *correct*
+`chi2(df=2)` threshold gives 0.289%, matching nominal closely, and the
+exact tangent-plane 2x2 statistic at the same threshold gives 0.288% --
+confirmed consistent with `chi2(2)` by a KS test (D=0.0026, p=0.49, N
+over 104,300 samples). The two gates are not comparable at their
+originally-specified thresholds: Euclidean is far more conservative, not
+structurally different in kind. Tightening
 the Mahalanobis threshold to the correct df=2 value, or projecting the
 innovation onto the 2 directions `H` actually spans, makes no practical
 difference once initial covariance is correct. With a correctly-sized initial
@@ -544,6 +599,40 @@ needs no a-priori estimate of acquisition duration and bounds the
 worst-case lockout length by construction, whereas gate-off-during-
 acquisition requires guessing `T_acq` long enough for the specific initial
 error (a value tuned here, not derived).
+
+**The real gate comparison: ROC at matched false-alarm rates
+(`roc_matched_far_test.py`).** Lockout length and single-threshold
+false-rejection counts are confounded by the gates sitting at different
+*effective* false-alarm rates (Appendix B above): neither is the right
+basis for ranking detection performance. The right comparison is an ROC
+curve -- detection probability vs. false-alarm rate, sweeping the
+threshold -- so both gates are compared at the same operating point. 50
+seeds per magnitude, a 6-step fixed-direction contamination pulse at a
+random time, magnitude swept over 0.5-20x sigma, detection probability
+reported at FAR = 1e-4, 1e-3, 1e-2:
+
+| Magnitude (x sigma) | Euclidean @1e-4/1e-3/1e-2 | Mahalanobis @1e-4/1e-3/1e-2 |
+|---|---|---|
+| 0.5 | 0.000 / 0.000 / 0.017 | 0.000 / 0.000 / 0.017 |
+| 1 | 0.000 / 0.003 / 0.013 | 0.000 / 0.003 / 0.013 |
+| 2 | 0.003 / 0.007 / 0.047 | 0.003 / 0.007 / 0.047 |
+| 3 | 0.013 / 0.050 / 0.146 | 0.013 / 0.050 / 0.146 |
+| 5 | 0.133 / 0.233 / 0.399 | 0.133 / 0.233 / 0.398 |
+| 10 | 0.583 / 0.659 / 0.792 | 0.581 / 0.660 / 0.790 |
+| 20 | 0.955 / 0.980 / 1.000 | 0.955 / 0.980 / 1.000 |
+
+The ROC curves are visually indistinguishable at every magnitude tested
+(`results/roc_curves.png`); the largest gate-to-gate gap in the table
+above (0.002, at magnitude=10) is well inside the sampling noise at N=300
+pulse-step samples (binomial SE ~0.028). At matched false-alarm rate,
+Mahalanobis gives **no detection advantage over Euclidean, at any
+magnitude from 0.5 to 20x sigma tested here**. This directly answers the
+question the single-threshold comparisons above could not: it is not that
+Mahalanobis is worse (Appendix B's original framing) or that the two are
+merely confounded by threshold choice (the lockout-length finding above);
+once the comparison is done correctly, there is no gate-choice effect on
+detection at all for this sensor's structure, consistent with Appendix A's
+finding that the two statistics agree to within 0.03 in steady state.
 
 **Decision.** Keep the Euclidean gate for this sensor: it costs less to
 compute, needs no matrix inverse, and performs identically to Mahalanobis
@@ -755,12 +844,18 @@ corrections seed into `P`. A dropout does not just pause b1's correction
 like it pauses b2/b3 (which resume fully corrected the instant the sensor
 returns); it removes the only mechanism available to correct b1.
 
-The full time series (static top, nadir-pointing bottom) is the figure in
-Section 3.4; the table there reports attitude error at dropout end, 500 s
-after reacquisition, and end of run. The nadir-pointing b1 axis is still
-roughly 5x larger than b2/b3 at the end of the run, confirming the
-prediction that it recovers on a much slower timescale than the directly-
-observed axes.
+The full time series (static top, nadir-pointing bottom) is the single-seed
+figure in Section 3.4; the table there reports 50-seed mean/std attitude
+error at dropout end, 500 s after reacquisition, and end of run
+(`mekf_earth_sensor_dropout_monte_carlo.py`). For the static case, b2 is
+the largest-magnitude axis in 49/50 seeds at dropout end, not a
+seed-dependent draw: the dropout window sits at the same orbital phase
+every seed, so the same Earth-direction/body-axis geometry repeats
+regardless of noise realization. For the nadir-pointing case, the
+end-of-run std on b1 (1.72 deg) is large relative to its mean (-0.03 deg):
+individual seeds do not reliably converge to a small residual by then,
+unlike the single-seed figure's apparently clean recovery (b1=0.49 deg at
+t=5490s, one draw from a much wider spread).
 
 ## Appendix H: Simulation Parameters and Noise Levels
 
@@ -810,11 +905,20 @@ not from inconsistency:
 
 | Test | Gyro `sigma_g` | Sensor noise (1-sigma) | predict / correct period |
 |---|---|---|---|
-| MTB contamination (App. B) | 1e-3 rad/sqrt(s) | magnetometer 0.5 deg | 5.0 s / 5.0 s |
-| Persistent bias (App. C) | 1e-3 rad/sqrt(s) | magnetometer 0.5 deg, sun 0.2 deg | 5.0 s / 5.0 s |
+| Calibration bias (Sec 3.5 NIS pool, App. C) | 1e-3 rad/sqrt(s) | magnetometer 0.5 deg | 5.0 s / 5.0 s |
+| Ephemeris error (Sec 3.5 NIS pool) | 1e-3 rad/sqrt(s) | magnetometer 0.5 deg | 5.0 s / 5.0 s |
+| MTB contamination (Sec 3.5 NIS pool, App. B) | 1e-3 rad/sqrt(s) | magnetometer 0.5 deg | 5.0 s / 5.0 s |
+| TMI disturbance (Sec 3.5 NIS pool) | 1e-3 rad/sqrt(s) | magnetometer 0.5 deg | 5.0 s / 5.0 s |
+| Persistent bias, 2-sensor part (App. C) | 1e-3 rad/sqrt(s) | magnetometer 0.5 deg, sun 0.2 deg | 5.0 s / 5.0 s |
 | Filter consistency (App. F) | 1e-3 rad/sqrt(s) | sun 0.2 deg, magnetometer 1.0 deg, star 0.05 deg | 0.01 s / 1.0 s |
 | Earth-sensor dropout (App. G) | 1e-3 rad/sqrt(s) | Earth/nadir sensor 0.1 deg | 5.0 s / 5.0 s |
 
-All case-study filters use the same gyro noise (`sigma_g = 1e-3 rad/sqrt(s)`)
-and a measurement noise model `n = eta x v_hat` (Appendix A) with `eta`'s
-standard deviation set to the sensor accuracy above.
+All case-study filters use the same gyro noise, `sigma_g = 1e-3 rad/sqrt(s)`
+-- about 23x the mission-mode run's `sigma_v = 4.36e-5 rad/sqrt(s)`
+(Section 5's gyro datasheet value). The case studies are deliberately
+run noisier/faster than the mission-mode integration to make each failure
+mode visible in a short, isolated script, not to represent the same
+hardware; absolute NEES/error numbers in Appendices B/C/F/G are not
+directly comparable to Section 5's mission-mode numbers for this reason.
+All use the measurement noise model `n = eta x v_hat` (Appendix A) with
+`eta`'s standard deviation set to the sensor accuracy above.

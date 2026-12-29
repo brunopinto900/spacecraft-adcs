@@ -1,0 +1,5 @@
+gate,with_pulse,episode_len,quiet_false,quiet_total,warmup_cutoff_steps,predicted_quiet_false
+euclidean,False,284,175,2087,110,174
+euclidean,True,284,175,2081,110,174
+mahalanobis,False,381,272,2087,110,271
+mahalanobis,True,381,272,2081,110,271

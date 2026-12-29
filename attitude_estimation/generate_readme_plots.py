@@ -69,8 +69,8 @@ def plot_nis_consistency():
     x = np.arange(len(labels))
     ax.bar(x, means, yerr=errs, capsize=5, color=colors, width=0.5,
            label="Clean-filter mean NIS (95% CI)")
-    ax.axhline(2.0, color="k", ls="--", lw=1.5, label="df=2 (unit-vector sensors, this project)")
-    ax.axhline(3.0, color="crimson", ls="--", lw=1.5, label="df=3 (textbook; holds for the isotropic control)")
+    ax.axhline(2.0, color="k", ls="--", lw=1.5, label="chi2(2): dof of a rank-2 (unit-vector) innovation")
+    ax.axhline(3.0, color="crimson", ls="--", lw=1.5, label="chi2(3): dof of a full-rank 3-D innovation")
     ax.set_xticks(x)
     ax.set_xticklabels(labels, rotation=15, ha="right")
     ax.set_ylabel("Mean NIS")
