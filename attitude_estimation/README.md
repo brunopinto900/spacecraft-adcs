@@ -10,12 +10,12 @@ sensor failure modes, and fault-detection design tradeoffs.
 
 ## Key findings
 
-- **A single *unit-vector* sensor's innovation has 2 real degrees of freedom, not 3.**
+- **A single *unit-vector* sensor's innovation has 2 real degrees of freedom rather than 3.**
   `H = [v̂×]` has a null space exactly along `v̂`, coinciding with the measurement
   noise model's own null direction. A 50-trial Monte Carlo consistency check
-  found `E[NIS] = 2`, not the textbook `3`, for every clean unit-vector-sensor
+  found `E[NIS] = 2` instead of the textbook `3`, for every clean unit-vector-sensor
   filter here. Traced to the Kalman gain's exact-zero row on that axis. This is
-  specific to unit-vector measurements, not "textbook `df=3` is wrong" in
+  specific to unit-vector measurements, as opposed to "textbook `df=3` is wrong" in
   general: a control case with a direct (non-unit-vector) 3D measurement and no
   structural null space gives mean NIS `= 3.013`, consistent with `df=3`.
 
@@ -27,7 +27,7 @@ sensor failure modes, and fault-detection design tradeoffs.
   matches its true initial attitude error: 0/2081 false rejections, both gates.
   An overconfident initial covariance locks either gate out of its own first
   correction for ~1400 s straight (175/2081 Euclidean, 272/2081 Mahalanobis),
-  one shared lockout episode, not steady-state gate behavior.
+  one shared lockout episode rather than steady-state gate behavior.
 
   <p align="center"><img src="results/mahalanobis_vs_euclidean_rejection.png" alt="Mahalanobis vs Euclidean FDC gate" width="500"></p>
 
@@ -38,7 +38,7 @@ sensor failure modes, and fault-detection design tradeoffs.
   completely flat (~2.0, same as perfect calibration). The filter just absorbs
   a constant bias into the estimate instead of flagging it. A second,
   independent sensor makes the same bias show up as cleanly growing NIS on
-  *both* channels: redundancy, not cleverer math on one channel, is what makes
+  *both* channels: redundancy, rather than cleverer math on one channel, is what makes
   persistent bias observable at all.
 
   <p align="center"><img src="results/persistent_bias_redundancy.png" alt="Persistent bias redundancy" width="600"></p>
@@ -88,7 +88,7 @@ orthonormality/continuity, Hill-frame axis definitions, angle wrapping,
 quaternion convention. Generated plots and figures live in `results/`.
 
 The sensor failure-mode and fault-detection scripts (`*_test.py`, reversed
-naming, not pytest tests) are standalone, run individually, e.g.
+naming, as opposed to pytest tests) are standalone, run individually, e.g.
 `python3 magnetometer/magnetometer_bias_test.py`: single-vector observability,
 bias/dropout/disturbance/contamination injection, fault-detection gate
 comparisons, and Monte Carlo NIS consistency checks.

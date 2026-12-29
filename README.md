@@ -23,7 +23,7 @@ A closed-loop spacecraft Attitude Determination and Control System in simulation
 ![Gate comparison](https://github.com/brunopinto900/spacecraft-adcs/blob/main/attitude_estimation/results/mahalanobis_vs_euclidean_rejection.png)
 
 **Smaller results**
-- The NIS of a unit-vector sensor is about 2.0, not 3.0, because its innovation has 2 degrees of freedom. A raw 3-D measurement gives 3.0.
+- The NIS of a unit-vector sensor is about 2.0 instead of 3.0, because its innovation has 2 degrees of freedom. A raw 3-D measurement gives 3.0.
 - At matched false-alarm rate, Mahalanobis and Euclidean gates have the same ROC for contamination from 0.5 to 20x the sensor noise.
 - A single sensor cannot detect its own constant bias. A second sensor makes it visible in the NIS.
 - A consistent NIS does not mean the innovation is white.
