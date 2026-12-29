@@ -6,7 +6,7 @@ A comprehensive simulation of smallsat-class attitude control using a pyramid co
   <img src="media/simulation_image.png" alt="Reaction wheel maneuver demo" width="720">
 </p>
 
-[Watch the demo video](media/cubesat_sim.mp4)
+![Reaction wheel maneuver demo](media/cubesat_sim.gif)
 
 ## Features
 
