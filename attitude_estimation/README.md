@@ -27,7 +27,7 @@ sensor failure modes, and fault-detection design tradeoffs.
   matches its true initial attitude error: 0/2081 false rejections, both gates.
   An overconfident initial covariance locks either gate out of its own first
   correction for ~1400 s straight (175/2081 Euclidean, 272/2081 Mahalanobis),
-  one shared lockout episode rather than steady-state gate behavior.
+  one shared lockout episode in place of steady-state gate behavior.
 
   <p align="center"><img src="results/mahalanobis_vs_euclidean_rejection.png" alt="Mahalanobis vs Euclidean FDC gate" width="500"></p>
 
@@ -38,8 +38,8 @@ sensor failure modes, and fault-detection design tradeoffs.
   completely flat (~2.0, same as perfect calibration). The filter just absorbs
   a constant bias into the estimate instead of flagging it. A second,
   independent sensor makes the same bias show up as cleanly growing NIS on
-  *both* channels: redundancy, rather than cleverer math on one channel, is what makes
-  persistent bias observable at all.
+  *both* channels: redundancy matters here far more than cleverer math on one
+  channel does.
 
   <p align="center"><img src="results/persistent_bias_redundancy.png" alt="Persistent bias redundancy" width="600"></p>
 

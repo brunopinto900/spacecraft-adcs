@@ -75,10 +75,10 @@ reported uncertainty is checked for consistency (NEES/NIS) rather than
 just its point estimate. The failure scenarios (Appendices B, C, G) are modeled after TRMM flight anomalies [3]: magnetometer contamination from the torquer bars, sensor misalignment, and Earth-sensor dropout.
 
 **Scope.** The magnetic field model is a tilted-dipole approximation
-instead of the full IGRF; the orbit is circular two-body Keplerian, without J2 or
+in place of the full IGRF; the orbit is circular two-body Keplerian, without J2 or
 drag; reaction-wheel desaturation (momentum management) is not
 implemented. None of these affect the findings in Sections 3-5, which are
-properties of the estimator and fault-detection logic rather than of the
+properties of the estimator and fault-detection logic, as opposed to the
 environment model.
 
 ### 2.1 Orbital Reference Frames
@@ -185,7 +185,7 @@ Nadir-pointing b1's end-of-run std (1.72 deg) against its own near-zero
 mean (-0.03 deg) means individual seeds do not reliably converge to a
 small residual by end of run; the single-seed figure's apparent clean
 recovery (b1=0.49 deg at t=5490s) is one draw from a much wider spread,
-rather than the typical case. Full scenario setup and the single-seed figure
+instead of the typical case. Full scenario setup and the single-seed figure
 above: Appendix G.
 
 ### 3.5 NIS Consistency: E[NIS] = 2, Not 3
@@ -197,7 +197,7 @@ clean (undisturbed) filter, plus a control case with a direct
 (non-unit-vector) 3D measurement that has no structural null space.
 
 **Result.** Every clean unit-vector filter's mean NIS sits at ~2.0,
-consistent with a chi-squared(2) bound instead of the chi-squared(3) bound a
+consistent with a chi-squared(2) bound in place of the chi-squared(3) bound a
 3-vector measurement would suggest, specifically because a *unit-vector*
 measurement's innovation has only 2 real degrees of freedom.
 
@@ -245,7 +245,7 @@ full orbit (~5492 s), controlling off the live MEKF estimate.
 | End of run | 0.341 deg |
 
 **Control-tracking error** (commanded vs. current attitude; large transients
-coincide with mode-switch commands rather than estimator failure):
+coincide with mode-switch commands, as opposed to estimator failure):
 
 | Statistic | Value |
 |---|---|
@@ -302,9 +302,9 @@ The filter computes the innovation `y - v_hat_pred` with the predicted `v_hat_pr
 
 The filter uses `R = sigma^2 I` (rank 3) instead of `R_tangent`. On the tangent plane the two are identical, so the difference only affects the `v_hat` axis, where the innovation is zero to first order. `H`'s null space zeroes `P`'s contribution there, so the extra variance in `R` never enters the state update. It does make the filter's `S = H P H^T + R` full rank (`v_hat^T S v_hat = sigma^2`) and keeps `S^-1` finite, so `d^2` can be computed without a pseudo-inverse.
 
-The innovation has 2 degrees of freedom, so `d^2 = innovation^T S^-1 innovation` has expectation `E[NIS] = 2` (chi-squared(2)) rather than 3. The Monte Carlo check in Section 3.5 (50 trials, four clean filters) gives a mean NIS of 1.992-1.997 per test, inside the chi-squared(2) 95% bound and outside the chi-squared(3) bound.
+The innovation has 2 degrees of freedom, so `d^2 = innovation^T S^-1 innovation` has expectation `E[NIS] = 2` (chi-squared(2)) instead of 3. The Monte Carlo check in Section 3.5 (50 trials, four clean filters) gives a mean NIS of 1.992-1.997 per test, inside the chi-squared(2) 95% bound and outside the chi-squared(3) bound.
 
-The degrees of freedom equal the rank of the true innovation covariance, rather than the length of the measurement vector or the rank of the filter's `S` (which is 3 here). For a unit-vector measurement the noise is tangential, so the rank is 2. The null space comes from `H = [v_hat x]` and from discarding the sensor's magnitude at renormalization. A raw magnetometer measurement in uT with isotropic noise populates all three directions, so it has 3 degrees of freedom. A control case with a direct 3-D measurement gives a mean NIS of 3.013, inside the chi-squared(3) 95% bound [2.970, 3.030].
+The degrees of freedom equal the rank of the true innovation covariance, as opposed to the length of the measurement vector or the rank of the filter's `S` (which is 3 here). For a unit-vector measurement the noise is tangential, so the rank is 2. The null space comes from `H = [v_hat x]` and from discarding the sensor's magnitude at renormalization. A raw magnetometer measurement in uT with isotropic noise populates all three directions, so it has 3 degrees of freedom. A control case with a direct 3-D measurement gives a mean NIS of 3.013, inside the chi-squared(3) 95% bound [2.970, 3.030].
 
 **Innovation whiteness.** NIS checks the innovation's size, but a consistent filter's innovation should also be uncorrelated in time. In `magnetometer_tmi_disturbance_test.py`, a 31 rpm instrument spins much faster than the 5 s correction period, so each correction samples a nearly random phase. The raw disturbance has a strong autocorrelation (`rho = -0.82` at lag 5 s). The filter does not remove it: the post-switch innovation still oscillates, the fast spin aliased by the slow sample rate.
 
@@ -355,7 +355,7 @@ covariance throughout; nominal rate is ~0.27% of 2081 = ~5.6 steps):
 | Mahalanobis, innovation projected onto `H`'s 2D row space before `d^2` | 6/6 | 7/2081 |
 | R-inflation (soft gate, 2-sigma trigger) | 6/6 inflated | 6/2081 inflated |
 
-All variants reject the pulse and show 0-7 false alarms in this single run, which cannot rank them. `empirical_vs_nominal_far_test.py` (50 seeds, 104,300 steady-state steps, nominal FAR 0.27%) can. The Euclidean gate's empirical FAR is 0.001% (1/104,300), about 270x below nominal, so `3*sqrt(tr(S))` is far stricter than a true 3-sigma bound. Mahalanobis at the `chi2(df=3)` threshold gives 0.099%. At the correct `chi2(df=2)` threshold it gives 0.289%, close to nominal, and the exact 2x2 tangent-plane statistic gives 0.288%, consistent with chi2(2) by a KS test (D = 0.0026, p = 0.49, N > 104,300). At their original thresholds the gates are not comparable: Euclidean is far more conservative. With a correctly sized initial covariance, the threshold, rather than the gate, sets the false-rejection rate.
+All variants reject the pulse and show 0-7 false alarms in this single run, which cannot rank them. `empirical_vs_nominal_far_test.py` (50 seeds, 104,300 steady-state steps, nominal FAR 0.27%) can. The Euclidean gate's empirical FAR is 0.001% (1/104,300), about 270x below nominal, so `3*sqrt(tr(S))` is far stricter than a true 3-sigma bound. Mahalanobis at the `chi2(df=3)` threshold gives 0.099%. At the correct `chi2(df=2)` threshold it gives 0.289%, close to nominal, and the exact 2x2 tangent-plane statistic gives 0.288%, consistent with chi2(2) by a KS test (D = 0.0026, p = 0.49, N > 104,300). At their original thresholds the gates are not comparable: Euclidean is far more conservative. With a correctly sized initial covariance, the threshold, in place of the gate, sets the false-rejection rate.
 
 ![Mahalanobis vs Euclidean gate comparison](../attitude_estimation/results/mahalanobis_vs_euclidean_rejection.png)
 
@@ -381,8 +381,8 @@ Mahalanobis stays locked out longer than Euclidean in the isolated test below. T
 | Euclidean | 284 steps (1420 s) | 13.60 deg |
 | Mahalanobis | 381 steps (1905 s) | 13.60 deg |
 
-With a matched `sigma0`, both gates give 0 steps locked out, confirming the
-mechanism is the mismatch rather than the gate.
+With a matched `sigma0`, both gates give 0 steps locked out, confirming that
+the mismatch matters far more than the gate does.
 
 **Two fixes, tested against the same mismatched initialization:**
 
@@ -391,7 +391,7 @@ mechanism is the mismatch rather than the gate.
 | Gate off for the first `T_acq` seconds, always correct | Any `T_acq >= 100 s` fully prevents the lockout (0 steps, peak error 9.99 deg, i.e. no growth past the initial error) |
 | Force a correction after `K` consecutive rejections | Lockout bounded tightly by `K` itself (`K=1` to `K=10` steps gives exactly 1 to 10-step lockouts), peak error stays within ~0.3 deg of the initial 10 deg |
 
-Both close the gap. Forced-update-after-`K` is the more robust fix: it
+Both close the gap. Forced-update-after-`K` is preferable: it
 needs no a-priori estimate of acquisition duration and bounds the
 worst-case lockout length by construction, whereas gate-off-during-
 acquisition requires guessing `T_acq` long enough for the specific initial
@@ -447,7 +447,7 @@ what the (clean) sun sensor implies: pulling the estimate toward the
 magnetometer's biased reading moves it away from the attitude the sun sensor
 indicates, so neither residual can be driven to zero simultaneously. This is
 the overdetermined system becoming observable as non-vanishing steady-state
-residual on both channels, rather than just the biased one.
+residual on both channels, as opposed to just the biased one.
 
 **Not implemented here, proposed as a correct fix: cross-calibration via the
 rotation-invariant dot product.** (This is a standard attitude-independent calibration technique. The TRMM report [3] does not describe it.) For any proper
@@ -568,8 +568,8 @@ in the propagated covariance:
 about an axis away from the Sun line; `P0` is set either to match the true
 error (large) or to understate it (small, 0.5 deg). NEES
 (`dtheta^T P_theta^-1 dtheta`, expect ~3) measures whether the filter's own
-uncertainty matches reality during the transient, rather than only whether it
-eventually converges:
+uncertainty matches reality during the transient; that matters more than
+whether it eventually converges:
 
 | Case | err at 0.5/1.5/5/27s [deg] | NEES at 0.5/1.5/5/27s |
 |---|---|---|
@@ -595,7 +595,7 @@ The dropout test runs on two spacecraft with the same initial error and the same
 
 Section 3.4 shows the single-seed time series (static on top, nadir-pointing below). Its table gives the 50-seed mean and std of the attitude error at dropout end, 500 s after reacquisition, and end of run (`mekf_earth_sensor_dropout_monte_carlo.py`).
 
-In the static case, b2 has the largest error at dropout end in 49 of 50 seeds. This reflects fixed geometry rather than noise: the dropout starts at the same orbital phase in every seed, so the same Earth-direction and body-axis geometry repeats.
+In the static case, b2 has the largest error at dropout end in 49 of 50 seeds. This reflects fixed geometry, as opposed to noise: the dropout starts at the same orbital phase in every seed, so the same Earth-direction and body-axis geometry repeats.
 
 In the nadir-pointing case, the final b1 error has a mean of -0.03° and a std of 1.72°. The mean is near zero, but individual seeds do not reliably end with a small error. The single-seed figure, where b1 recovers to 0.49° at t = 5490 s, is one draw from this wider spread.
 
@@ -625,7 +625,7 @@ shared `spacecraft_params.py` / `config.py` files:
 
 The attitude/rate gains are a standard second-order design (natural
 frequency set by a 120 s target time constant, `K` and `P` solved from
-`I_b` as shown), rather than independently hand-tuned per axis.
+`I_b` as shown), in place of independently hand-tuned per axis.
 
 **Noise-parameter sourcing.** `sigma_v` is derived from a Sensonor STIM300
 gyro's datasheet angle-random-walk spec (0.15 deg/sqrt(hr)); `sigma`
@@ -655,7 +655,7 @@ All case-study filters use the same gyro noise, `sigma_g = 1e-3 rad/sqrt(s)`
 , about 23x the mission-mode run's `sigma_v = 4.36e-5 rad/sqrt(s)`
 (Section 5's gyro datasheet value). The case studies are deliberately
 run noisier/faster than the mission-mode integration to make each failure
-mode visible in a short, isolated script, rather than to represent the same
+mode visible in a short, isolated script, in place of representing the same
 hardware; absolute NEES/error numbers in Appendices B/C/F/G are not
 directly comparable to Section 5's mission-mode numbers for this reason.
 All use the measurement noise model `n = eta x v_hat` (Appendix A) with

@@ -143,11 +143,11 @@ magnetometer contamination from the torquer bars, sensor misalignment, and
 Earth-sensor dropout.
 
 \textbf{Scope.} The magnetic field model is a tilted-dipole approximation,
-instead of the full IGRF; the orbit is circular two-body Keplerian, without $J_2$
+in place of the full IGRF; the orbit is circular two-body Keplerian, without $J_2$
 or drag; reaction-wheel desaturation (momentum management) is not
 implemented. None of these affect the findings in
 Sections~\ref{sec:est}-\ref{sec:results}, which are properties of the
-estimator and fault-detection logic, rather than of the environment model.
+estimator and fault-detection logic, as opposed to the environment model.
 
 \begin{figure}[t]
   \centering
@@ -280,7 +280,7 @@ mechanism available to correct it (Fig.~\ref{fig:dropout}); its end-of-run
 std (1.72$^\circ$) against a near-zero mean ($-0.03^\circ$) means
 individual seeds do not reliably converge to a small residual by then:
 the single-seed figure's clean recovery is one draw from a much wider
-spread, rather than the typical case. Full scenario detail: Appendix~\ref{app:dropout}.
+spread, instead of the typical case. Full scenario detail: Appendix~\ref{app:dropout}.
 
 \begin{figure}[t]
   \centering
@@ -299,7 +299,7 @@ own clean (undisturbed) filter, plus a control case with a direct
 (non-unit-vector) 3D measurement that has no structural null space.
 
 \textbf{Result.} Every clean unit-vector filter's mean NIS sits at
-$\sim$2.0 (Fig.~\ref{fig:nis}), consistent with a $\chi^2(2)$ bound instead of
+$\sim$2.0 (Fig.~\ref{fig:nis}), consistent with a $\chi^2(2)$ bound in place of
 the $\chi^2(3)$ bound a 3-vector measurement would suggest, specifically
 because a \emph{unit-vector} measurement's innovation has only 2 real
 degrees of freedom.
@@ -390,7 +390,7 @@ full orbit ($\sim$5492~s), controlling off the live MEKF estimate.
   \end{tabular}
 \end{table}
 
-Large control-tracking transients coincide with mode-switch commands, rather than
+Large control-tracking transients coincide with mode-switch commands, as opposed to
 estimator failure (Fig.~\ref{fig:timeline}). Reaction-wheel speed peaked at
 480.1~rad/s (76\% of the 628.3~rad/s budget, mean 201.4~rad/s); mean
 commanded torque norm was $3.10\times10^{-4}$~N$\cdot$m (max
@@ -494,13 +494,13 @@ $S^{-1}$ finite, so $d^2$ can be computed without a pseudo-inverse.
 
 The innovation has 2 degrees of freedom, so
 $d^2=\mathrm{innovation}^T S^{-1}\mathrm{innovation}$ has expectation
-$E[\mathrm{NIS}]=2$ ($\chi^2(2)$) rather than 3. The Monte Carlo check in
+$E[\mathrm{NIS}]=2$ ($\chi^2(2)$) instead of 3. The Monte Carlo check in
 Section~\ref{sec:nis-section} (50 trials, four clean filters) gives a mean
 NIS of $1.992$--$1.997$ per test, inside the $\chi^2(2)$ 95\% bound and
 outside the $\chi^2(3)$ bound.
 
 The degrees of freedom equal the rank of the true innovation covariance,
-rather than the length of the measurement vector or the rank of the
+as opposed to the length of the measurement vector or the rank of the
 filter's $S$ (which is 3 here). For a unit-vector measurement the noise is
 tangential, so the rank is 2. The null space comes from $H=[\hat v\times]$
 and from discarding the sensor's magnitude at renormalization. A raw
@@ -593,8 +593,8 @@ matching nominal closely, and the exact tangent-plane $2\times2$ statistic
 at the same threshold gives $0.288\%$, confirmed consistent with
 $\chi^2(2)$ by a KS test ($D=0.0026$, $p=0.49$, $N$ over 104,300 samples).
 The two gates are not comparable at their originally-specified
-thresholds: Euclidean is far more conservative, rather than structurally different
-in kind. With a correctly sized initial covariance, the threshold, rather than the
+thresholds: Euclidean is far more conservative, as opposed to structurally different
+in kind. With a correctly sized initial covariance, the threshold, in place of the
 gate, sets the false-rejection rate.
 
 \textbf{Initialization sensitivity.} Re-running with an overconfident
@@ -646,7 +646,7 @@ produces one contiguous lockout episode from $t=0$:
 \end{table}
 
 With a matched $\sigma_0$, both gates give 0 steps locked out, confirming
-the mechanism is the mismatch rather than the gate.
+that the mismatch matters far more than the gate does.
 
 \textbf{Two fixes}, tested against the same mismatched initialization: gating
 off for the first $T_{\mathrm{acq}}$ seconds (always correcting) fully
@@ -655,8 +655,8 @@ out, peak error $9.99^\circ$, i.e.\ no growth past the initial error);
 forcing a correction after $K$ consecutive rejections bounds the lockout
 tightly by $K$ itself ($K{=}1$ to $K{=}10$ gives exactly 1- to 10-step
 lockouts), with peak error staying within $\sim\!0.3^\circ$ of the initial
-$10^\circ$. Both close the gap. Forced-update-after-$K$ is the more robust
-fix: it needs no a-priori estimate of acquisition duration and bounds the
+$10^\circ$. Both close the gap. Forced-update-after-$K$ is preferable: it
+needs no a-priori estimate of acquisition duration and bounds the
 worst-case lockout length by construction, whereas gate-off-during-
 acquisition requires guessing $T_{\mathrm{acq}}$ long enough for the
 specific initial error (a value tuned here instead of derived).
@@ -768,7 +768,7 @@ sun sensor's own NIS rises because the filter's single attitude state must
 compromise between what the biased magnetometer implies and what the clean
 sun sensor implies: neither residual can be driven to zero simultaneously
 once they disagree. This is the overdetermined system becoming observable
-as non-vanishing steady-state residual on both channels, rather than just the
+as non-vanishing steady-state residual on both channels, as opposed to just the
 biased one.
 
 \textbf{Not implemented here, proposed as a correct fix: cross-calibration
@@ -897,8 +897,8 @@ Appendix~\ref{app:nis}, now visible directly in the propagated covariance.
 angle about an axis away from the Sun line; $P_0$ is set either to match
 the true error (large) or to understate it (small, $0.5^\circ$). NEES
 ($\delta\theta^T P_\theta^{-1} \delta\theta$, expect $\sim$3) measures
-whether the filter's own uncertainty matches reality during the transient,
-rather than only whether it eventually converges.
+whether the filter's own uncertainty matches reality during the transient;
+that matters more than whether it eventually converges.
 
 \begin{table}[t]
   \centering
@@ -971,7 +971,7 @@ end of run (\texttt{mekf\_earth\_sensor\_dropout\_monte\_carlo.py}).
 \end{table}
 
 In the static case, $b_2$ has the largest error at dropout end in 49 of
-50 seeds. This reflects fixed geometry rather than noise: the dropout
+50 seeds. This reflects fixed geometry, as opposed to noise: the dropout
 starts at the same orbital phase in every seed, so the same
 Earth-direction and body-axis geometry repeats.
 
@@ -1018,7 +1018,7 @@ closed-loop run, drawn from the shared \texttt{spacecraft\_params.py} /
 
 The attitude/rate gains are a standard second-order design (natural
 frequency set by a 120~s target time constant, $K$ and $P$ solved from
-$I_b$ as shown), rather than independently hand-tuned per axis.
+$I_b$ as shown), in place of independently hand-tuned per axis.
 
 \textbf{Noise-parameter sourcing.} $\sigma_v$ is derived from a Sensonor
 STIM300 gyro's datasheet angle-random-walk spec ($0.15^\circ/\sqrt{\text{hr}}$);
@@ -1063,7 +1063,7 @@ rad/$\sqrt{\text{s}}$, about $23\times$ the mission-mode run's
 $\sigma_v=4.36\times10^{-5}$ rad/$\sqrt{\text{s}}$ (Section~\ref{sec:results}'s
 gyro datasheet value). The case studies are deliberately run
 noisier/faster than the mission-mode integration to make each failure mode
-visible in a short, isolated script, rather than to represent the same hardware;
+visible in a short, isolated script, in place of representing the same hardware;
 absolute NEES/error numbers in Appendices~\ref{app:maha},
 \ref{app:bias}, \ref{app:consistency}, \ref{app:dropout} are not directly
 comparable to Section~\ref{sec:results}'s mission-mode numbers for this
