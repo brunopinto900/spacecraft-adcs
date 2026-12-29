@@ -81,14 +81,12 @@ Persistent bias (App. C), NIS Monte Carlo (Sec. 3.5) and filter consistency (App
 
 ```
 main.py                  mission-mode simulation
-config.py                simulation settings
-attitude_estimation/     MEKF, failure-mode tests and results/
-tests/                   pytest suite
-media/                   videos and images
-REPORT.md                report
+spacecraft_params.py     spacecraft inertia/mass shared by both subprojects
+attitude_estimation/     MEKF, failure-mode tests, results/, and the pytest suite (tests/)
+reaction_wheels/         reaction-wheel dynamics, controller, and allocation/saturation
+report/                  REPORT.md, the LaTeX source, and report.pdf
+media/                   GIFs and images used by the READMEs
 ```
-
-Adjust this to match your actual folders.
 
 ## Configuration
 
