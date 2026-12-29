@@ -39,6 +39,12 @@ One-orbit closed-loop run: attitude error mean 0.18°, 95th percentile 0.47°. N
 
 Reference attitudes come from Direction Cosine Matrices, the attitude error is a Modified Rodrigues Parameter (MRP), and the PD controller tracks the reference in every mode.
 
+## Reaction-wheel actuation
+
+![Reaction wheel maneuver demo](media/cubesat_sim.gif)
+
+A 4-wheel pyramid delivers the commanded torque via Moore-Penrose pseudoinverse allocation, with per-wheel speed/torque saturation and fault-tolerant reallocation on wheel failure. Details: [reaction_wheels/README.md](reaction_wheels/README.md).
+
 ## Quick start
 
 ```bash
