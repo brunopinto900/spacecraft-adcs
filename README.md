@@ -1,126 +1,117 @@
-# Spacecraft ADCS
+# Spacecraft ADCS: MEKF, Fault Detection and Reaction-Wheel Control
 
-![Python](https://img.shields.io/badge/python-3.12-blue)
-![NumPy](https://img.shields.io/badge/numpy-✓-013243)
-![SciPy](https://img.shields.io/badge/scipy-✓-8CAAE6)
-![Matplotlib](https://img.shields.io/badge/matplotlib-✓-11557c)
+![Python](https://img.shields.io/badge/python-3.10%2B-blue) ![License](https://img.shields.io/badge/license-MIT-green)
 
-<p align="center">
-  <img src="attitude_estimation/spacecraft_animation_smooth.gif" alt="Mission-mode animation" width="720">
-</p>
+A closed-loop spacecraft Attitude Determination and Control System in simulation. A Multiplicative Extended Kalman Filter (MEKF) estimates attitude from gyro and vector-sensor measurements, a PD controller turns the attitude error into a torque command, and a 4-wheel reaction-wheel pyramid delivers the torque on a 350 km LEO orbit. Failure scenarios are modeled after anomalies in NASA's TRMM flight report (Andrews & Bilanow).
 
-*Mission mode over one LEO orbit: the spacecraft switches between sun-pointing,
-nadir-pointing, and comms-relay attitudes while the MEKF (faded/dashed axes)
-tracks the true attitude (solid axes) using only noisy sensor measurements.*
+**Report:** [REPORT.md](REPORT.md) (derivations, tables and all experiments).
 
-**Sensors modeled**: gyroscope (rate + random-walk bias), magnetometer, sun
-sensor, nadir/earth-horizon sensor, star tracker.
-**Actuators modeled**: 4-wheel reaction-wheel pyramid (torque/speed limits,
-per-wheel misalignment, fault injection).
+![Mission-mode snapshot](attitude_estimation/results/mission_mode_frame.png)
 
-The torque the controller computes in the animation above isn't applied as an
-idealized push -- it's allocated to that reaction-wheel pyramid, shown below
-running its own standalone maneuver demo:
+## Key results
 
-<p align="center">
+**1. A sensor dropout hurts the nadir axis most.** On a nadir-pointing spacecraft, b1 is only corrected through covariance cross-terms from the b2 and b3 updates. When the Earth sensor drops out, that correction path disappears. Across 50 seeds, the b1 error has a std of 2.2° at dropout end, against 0.1° on b2 and b3, and a 1.7° spread at the end of the run.
 
-https://github.com/user-attachments/assets/a0694838-63f0-421e-96b8-87973ac42316
+![Earth-sensor dropout](attitude_estimation/results/mekf_earth_sensor_dropout.png)
 
-</p>
+**2. A filter can converge and still report the wrong uncertainty.** With a 40° initial attitude error and an overconfident P₀ (0.5°), the estimate recovers, but NEES reaches about 6100 where it should be near 3.
 
-*The same wheel-allocation and saturation logic driving the mission-mode torque
-above, isolated here with its own commanded maneuver and a mid-flight wheel
-failure.*
+![Bad initial attitude recovery](attitude_estimation/results/bad_q0.png)
 
-### Abstract
+**3. An overconfident P₀ can lock a gated filter out of its own corrections.** With a 10° initial error and σ₀ = 0.5°, the first correction is rejected and the filter rejects 284 consecutive steps. With a consistent P₀ there are 0 false rejections in 2081 steps. Forcing an update after K consecutive rejections bounds the lockout.
 
-A from-scratch spacecraft Attitude Determination and Control System (ADCS): a
-Multiplicative EKF estimates 3-axis attitude from simulated gyro and
-vector-sensor data, a controller turns that estimate into a torque command, and
-a 4-wheel reaction-wheel pyramid (with saturation, misalignment, and fault
-injection) turns that torque command into real motion -- closing the loop from
-"what sensors say" to "where the spacecraft actually points."
+![Gate comparison](attitude_estimation/results/mahalanobis_vs_euclidean_rejection.png)
 
-### Introduction
+**Smaller results.**
+- The NIS of a unit-vector sensor is about 2.0, not 3.0, because its innovation has 2 degrees of freedom. A raw 3-D measurement gives 3.0.
+- At matched false-alarm rate, Mahalanobis and Euclidean gates have the same ROC for contamination from 0.5 to 20x the sensor noise.
+- A single sensor cannot detect its own constant bias. A second sensor makes it visible in the NIS.
+- A consistent NIS does not mean the innovation is white.
 
-A satellite has to solve three problems every control cycle: figure out where
-it's actually pointing (estimation), decide where it *should* be pointing and
-by how much to correct (control), and physically make that correction happen
-through hardware that has real limits (actuation). This repo implements all
-three as one pipeline -- orbit propagation with mode switching
-(sun-pointing / nadir-pointing / comms relay), MEKF-driven attitude estimation,
-and reaction-wheel torque allocation -- plus an isolated test suite probing
-where each layer's assumptions break down.
+One-orbit closed-loop run: attitude error mean 0.18°, 95th percentile 0.47°. No wheel saturates.
 
-## System Architecture
+## Video of a 3D simulation
 
-Each control cycle closes a single estimation-control-actuation loop:
+[Watch the video](https://raw.githubusercontent.com/brunopinto900/Spacecraft-Attitude-Control-System/main/media/mars_satellite_medium.mp4)
 
-1. **Estimation.** The MEKF propagates the attitude quaternion using
-   gyro-measured rate and a random-walk bias state, then corrects the estimate
-   against a vector-sensor measurement (nadir, sun, or star-tracker direction),
-   producing an attitude and rate estimate.
-2. **Control.** A PD law forms the attitude and rate error against the active
-   mission-mode reference (sun-pointing / nadir-pointing / comms-relay) and
-   outputs a commanded body torque, `u_cmd`.
-3. **Allocation.** `u_cmd` is distributed across the four reaction wheels via
-   the Moore-Penrose pseudoinverse of the pyramid geometry,
-   `τ_rw = pinv(A^T) · u_cmd`, where `A` is the 4×3 matrix of wheel spin axes.
-4. **Actuation.** Each wheel's torque is clipped by its own speed and torque
-   limits -- a saturated wheel still accepts torque that decelerates it --
-   passed through a fixed per-wheel misalignment, and summed back into a
-   body-frame torque that drives the rigid-body dynamics the MEKF estimates
-   from, closing the loop.
+## Mission modes
 
-`spacecraft_params.py` defines the inertia and reaction-wheel momentum budget
-shared by both the estimation/dynamics layer and the actuation layer, so steps
-1 and 3-4 act on a single consistent spacecraft model.
+- **Init**: startup before the first mode decision.
+- **Nadir**: points at the Earth.
+- **Sun**: points at the Sun.
+- **Comms**: points at a relay satellite in GEO.
 
-## Navigating the repo
+Reference attitudes come from Direction Cosine Matrices, the attitude error is a Modified Rodrigues Parameter (MRP), and the PD controller tracks the reference in every mode.
 
-```
-spacecraft-adcs/
-├── main.py                  # entry point -- thin wrapper into mission mode
-├── spacecraft_params.py     # shared mass/inertia definition
-├── attitude_estimation/     # orbit + mission modes + MEKF estimation
-│   └── mission_mode.py
-└── reaction_wheels/         # standalone actuation-layer demo
-    └── demo.py
-```
-
-| Path | What it is | Run it |
-|---|---|---|
-| `main.py` | Entry point -- thin wrapper into mission mode | `python3 main.py` |
-| [`attitude_estimation/`](attitude_estimation/README.md) | Orbit + mission modes + MEKF estimation | `python3 attitude_estimation/mission_mode.py` |
-| [`reaction_wheels/`](reaction_wheels/README.md) | Standalone actuation-layer demo | `python3 reaction_wheels/demo.py` |
-| `spacecraft_params.py` | Shared mass/inertia definition | -- |
-
-Each subproject's README covers its own findings, config, and test suite in
-depth -- this page is the map, not the manual. For the full write-up as a
-paper (same findings, IEEE two-column format, derivations in the appendices),
-see [`report/report.pdf`](report/report.pdf); a Markdown version is at
-[`report/REPORT.md`](report/REPORT.md).
-
-## How to Run
+## Quick start
 
 ```bash
-pip install numpy pandas matplotlib scipy
-python3 main.py
+pip install -r requirements.txt
+pytest -v                 # unit tests
+python3 main.py           # mission-mode simulation
 ```
 
 ## Tests
 
-```bash
-cd attitude_estimation && pytest -v
+- **Frames:** orthonormality, axis definitions, continuity, inverse transform and angular rate for the Hill-frame references.
+- **Estimator:** MEKF Jacobians against finite differences, and rotation cases against exact quaternion kinematics.
+- **Consistency:** NEES and NIS checks on the filter's reported uncertainty.
+
+## Reproducing the experiments
+
+Each report table and figure comes from one script. Seeds are fixed in each script.
+
+| Report section | Script |
+|---|---|
+| Sec. 3.2, App. B: MTB contamination and gates | `magnetometer_mtb_contamination_test.py` |
+| App. B: false-alarm rates | `empirical_vs_nominal_far_test.py` |
+| App. B: lockout | `init_lockout_test.py` |
+| App. B: ROC at matched false-alarm rate | `roc_matched_far_test.py` |
+| App. A: leakage check | `open_loop_innovation_log.py` |
+| App. A, Sec. 3.5: innovation whiteness (TMI) | `magnetometer_tmi_disturbance_test.py` |
+| Sec. 3.4, App. G: dropout, single seed | `mekf_earth_sensor_dropout_test.py` |
+| Sec. 3.4: dropout, 50 seeds | `mekf_earth_sensor_dropout_monte_carlo.py` |
+| Sec. 5: mission-mode run | `main.py` |
+
+Persistent bias (App. C), NIS Monte Carlo (Sec. 3.5) and filter consistency (App. F): [add script names].
+
+## Repository layout
+
+```
+main.py                  mission-mode simulation
+config.py                simulation settings
+attitude_estimation/     MEKF, failure-mode tests and results/
+tests/                   pytest suite
+media/                   videos and images
+REPORT.md                report
 ```
 
-`reaction_wheels/` has no automated test suite -- it's validated via `demo.py`'s
-own convergence/saturation metrics, reported in its README.
+Adjust this to match your actual folders.
 
-## References
+## Configuration
 
-- Crassidis, J. L., & Markley, F. L. *Fundamentals of Spacecraft Attitude
-  Determination and Control*. Springer, 2014.
-- Wie, B. *Space Vehicle Dynamics and Control*. AIAA, 2008.
-- Andrews, S. F., Bilanow, S. "Recent Flight Results of the TRMM Kalman Filter."
-  NASA Goddard.
+`config.py` holds the main parameters.
+
+**Planet and orbit**
+- `R_planet`: planet radius in km (6378.137, Earth).
+- `h`: orbit altitude in km (350).
+- `mu`: gravitational parameter in km³/s² (398600.4418).
+- `r_LEO`: `R_planet + h` (6728.137 km).
+- `r_GEO`: relay satellite orbit radius for Comms mode (42164.0 km).
+
+**Display** (`ANIM_3D` and `SHOW_ATTITUDE` are mutually exclusive)
+- `PLOT_OFFLINE`: plot attitude, rate error, references and control effort after the run. Default False.
+- `ANIM_3D`: 3D animation. Default False.
+- `SHOW_ATTITUDE`: attitude visualization. Default True.
+
+## Limitations
+
+Everything is simulated. The magnetic field is a tilted dipole, the orbit is circular two-body (no J2 or drag), and reaction-wheel desaturation is not implemented.
+
+## Credits
+
+Failure scenarios are modeled after S. F. Andrews and S. Bilanow, "Recent Flight Results of the TRMM Kalman Filter," NASA Goddard Space Flight Center ([NTRS 20020087949](https://ntrs.nasa.gov/citations/20020087949)).
+
+## License
+
+MIT. Add a `LICENSE` file.
