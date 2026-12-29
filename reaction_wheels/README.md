@@ -48,28 +48,28 @@ Configuration file containing all simulation parameters:
 
 #### `math_functions.py`
 Core mathematical operations:
-- `euler_to_quat()` - Convert Euler angles to quaternion
-- `quat_mult()`, `quat_conj()`, `quat_norm()` - Quaternion algebra
-- `quat_to_dcm()` - Quaternion to direction cosine matrix
-- `dcm_to_rotvec()` - Extract rotation vector from DCM
-- `skew()` - Create skew-symmetric matrix
-- `cascaded_attitude_controller()` - Main control law
+- `euler_to_quat()`: Convert Euler angles to quaternion
+- `quat_mult()`, `quat_conj()`, `quat_norm()`: Quaternion algebra
+- `quat_to_dcm()`: Quaternion to direction cosine matrix
+- `dcm_to_rotvec()`: Extract rotation vector from DCM
+- `skew()`: Create skew-symmetric matrix
+- `cascaded_attitude_controller()`: Main control law
 
 #### `dynamics.py`
 Spacecraft dynamics and integration:
-- `dynamics()` - Rigid-body dynamics with quaternion kinematics
-- `rk4()` - 4th order Runge-Kutta integrator
+- `dynamics()`: Rigid-body dynamics with quaternion kinematics
+- `rk4()`: 4th order Runge-Kutta integrator
 
 #### `reaction_wheels.py`
 Reaction wheel specific functions:
-- `addAlignmentErrors()` - Simulate wheel misalignment
-- `update_reaction_wheels()` - Update wheel speeds with saturation logic
+- `addAlignmentErrors()`: Simulate wheel misalignment
+- `update_reaction_wheels()`: Update wheel speeds with saturation logic
 
 #### `plot_functions.py`
 Visualization and animation:
-- `setup_figure()` - Create figure layout
-- `create_animation_update_function()` - Generate animation update function
-- `plot_rw()`, `plot_rw_pyramid()` - Reaction wheel visualization
+- `setup_figure()`: Create figure layout
+- `create_animation_update_function()`: Generate animation update function
+- `plot_rw()`, `plot_rw_pyramid()`: Reaction wheel visualization
 
 ## Usage
 
