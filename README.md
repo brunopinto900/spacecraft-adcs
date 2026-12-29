@@ -6,7 +6,7 @@ A closed-loop spacecraft Attitude Determination and Control System in simulation
 
 **Report:** [REPORT.md](REPORT.md) (derivations, tables and all experiments).
 
-![Mission-mode snapshot](attitude_estimation/results/mission_mode_frame.png)
+![Mission-mode 3D simulation](media/mission_mode_animation.gif)
 
 ## Key results
 
@@ -29,10 +29,6 @@ A closed-loop spacecraft Attitude Determination and Control System in simulation
 - A consistent NIS does not mean the innovation is white.
 
 One-orbit closed-loop run: attitude error mean 0.18°, 95th percentile 0.47°. No wheel saturates.
-
-## 3D simulation
-
-![Mission-mode 3D simulation](media/mission_mode_animation.gif)
 
 ## Mission modes
 
