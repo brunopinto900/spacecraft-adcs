@@ -10,24 +10,30 @@ sensor failure modes, and fault-detection design tradeoffs.
 
 ## Key findings
 
-- **A single-vector sensor's innovation has 2 real degrees of freedom, not 3.**
+- **A single *unit-vector* sensor's innovation has 2 real degrees of freedom, not 3.**
   `H = [v̂×]` has a null space exactly along `v̂`, coinciding with the measurement
   noise model's own null direction -- a 50-trial Monte Carlo consistency check
-  found `E[NIS] = 2`, not the textbook `3`, for every clean single-vector-sensor
-  filter here. Traced to the Kalman gain's exact-zero row on that axis.
+  found `E[NIS] = 2`, not the textbook `3`, for every clean unit-vector-sensor
+  filter here. Traced to the Kalman gain's exact-zero row on that axis. This is
+  specific to unit-vector measurements, not "textbook `df=3` is wrong" in
+  general: a control case with a direct (non-unit-vector) 3D measurement and no
+  structural null space gives mean NIS `= 3.013`, consistent with `df=3`.
 
   <p align="center"><img src="results/nis_monte_carlo_consistency.png" alt="NIS Monte Carlo consistency" width="600"></p>
 
-- **The "statistically correct" fault gate loses to the simple one.** Mahalanobis
-  gating (properly weighted by `S⁻¹`) was tested against a plain Euclidean-norm
-  gate on the same disturbance -- Mahalanobis had a *higher* false-rejection rate
-  (272/2081 vs. 175/2081), because `S⁻¹` amplifies ordinary noise on the sensor's
-  structurally uninformative axis. Re-deriving the correct degrees of freedom and
-  projecting out the null axis both failed to close the gap.
+- **The "statistically correct" fault gate buys nothing here -- initial covariance does.**
+  Mahalanobis gating (properly weighted by `S⁻¹`) and a plain Euclidean-norm gate
+  reject identically on the same disturbance once the filter's initial covariance
+  matches its true initial attitude error: 0/2081 false rejections, both gates.
+  An under-confident initial covariance locks either gate out of its own first
+  correction for ~1400 s straight (175/2081 Euclidean, 272/2081 Mahalanobis) --
+  one shared lockout episode, not steady-state gate behavior.
 
   <p align="center"><img src="results/mahalanobis_vs_euclidean_rejection.png" alt="Mahalanobis vs Euclidean FDC gate" width="500"></p>
 
-- **A single sensor can't detect its own persistent miscalibration.** A fixed
+- **A single sensor can't detect its own persistent miscalibration** -- a known
+  observability result (a constant bias and a constant attitude offset look
+  identical to one vector measurement), confirmed concretely here: a fixed
   magnetometer misalignment up to 40x the sensor noise left steady-state NIS
   completely flat (~2.0, same as perfect calibration) -- the filter just absorbs
   a constant bias into the estimate instead of flagging it. A second,
@@ -38,6 +44,20 @@ sensor failure modes, and fault-detection design tradeoffs.
   <p align="center"><img src="results/persistent_bias_redundancy.png" alt="Persistent bias redundancy" width="600"></p>
 
 Full derivations, worked examples, and numbers: see [`report/REPORT.md`](../report/REPORT.md), Appendices A-H.
+
+**Reproducibility.** Every test script above seeds its own RNG explicitly
+(`np.random.default_rng(0)` for the single-run numbers quoted in the report,
+a per-trial seed for Monte Carlo sweeps) -- no unseeded randomness anywhere
+in this directory. Each key finding's figure is regenerated directly from
+its source script by [`generate_readme_plots.py`](generate_readme_plots.py),
+not hand-plotted:
+
+| Finding | Script | Seed |
+|---|---|---|
+| NIS = 2 (+ isotropic control) | `magnetometer/monte_carlo_nis_consistency.py` | per-trial, seed0=1000 (unit-vector cases), seed0=5000 (isotropic control) |
+| Mahalanobis vs. Euclidean | `magnetometer/magnetometer_mtb_contamination_test.py` | 0 (single run), `MTB_SIGMA0_DEG` env selects matched/mismatched P0 |
+| Lockout episode + fixes | `magnetometer/init_lockout_test.py` | 0 |
+| Persistent bias redundancy | `magnetometer/magnetometer_bias_test.py` | 0 |
 
 ## The MEKF, briefly
 

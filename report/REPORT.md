@@ -8,10 +8,14 @@ estimates 3-axis attitude from gyro and vector-sensor measurements, a PD
 controller converts that estimate into a torque command, and a 4-wheel
 reaction-wheel pyramid converts the torque command into motion. The system is
 used to test, rather than assume, three claims about this kind of filter:
-that a single-vector sensor's innovation is chi-squared with 3 degrees of
-freedom, that Mahalanobis gating dominates a simple Euclidean gate for fault
-detection, and that a single sensor can detect its own persistent
-miscalibration. All three are shown false under the conditions tested here.
+that a single *unit-vector* sensor's innovation is chi-squared with 3
+degrees of freedom, that Mahalanobis gating dominates a simple Euclidean
+gate for fault detection, and that a single sensor can detect its own
+persistent miscalibration. All three fail under the conditions tested here
+-- each is a known structural or observability-theory result, not a new
+discovery; what this work adds is a concrete, code-level demonstration of
+each in a working MEKF, with the magnitude and mechanism measured rather
+than assumed.
 Two further consistency checks are carried through with the same rigor and
 reported alongside: whether the filter's own claimed uncertainty is
 trustworthy while it is recovering from a bad initial attitude, and whether
@@ -37,9 +41,11 @@ This work makes three primary contributions:
    textbook 3, because its measurement matrix and its noise model share the
    same null direction.
 2. Mahalanobis gating, the theoretically correct fault-detection statistic,
-   has a *higher* false-rejection rate than a plain Euclidean gate on the same
-   disturbance, contradicting the expectation that the statistically correct
-   generalization performs better.
+   buys nothing over a plain Euclidean gate on the same disturbance once the
+   filter's initial covariance honestly matches its initial attitude error:
+   both gates reject identically, with zero false rejections. An
+   under-confident initial covariance, not gate choice, is what causes
+   false rejections, by locking the filter out of its own first correction.
 3. A single sensor cannot detect its own constant bias; a second, independent
    sensor can, because the problem only becomes overdetermined with two.
 
@@ -72,9 +78,14 @@ Each control cycle closes a single estimation-control-actuation loop:
    gyro-measured rate and a random-walk bias state, then corrects the
    estimate against a vector-sensor measurement (nadir, sun, or star-tracker
    direction).
-2. **Control.** A PD law forms the attitude and rate error against the
-   active mission-mode reference and outputs a commanded body torque,
-   `u_cmd`.
+2. **Control.** A PD law, `u_cmd = -K*beta_BR - P*w_BR`, forms the attitude
+   error `beta_BR` (the MRP of the body attitude relative to the active
+   mission-mode reference, not a generic small-angle error) and rate error
+   `w_BR`, and outputs a commanded body torque, `u_cmd`. The gain relation
+   `K = P^2/I_b[1,1]` (Appendix H) gives critical damping specifically for
+   this MRP-error linearization; it is not the general small-angle
+   critical-damping condition and would not hold unchanged under a
+   different attitude-error parameterization.
 3. **Allocation.** `u_cmd` is distributed across four reaction wheels via the
    Moore-Penrose pseudoinverse of the pyramid geometry,
    `tau_rw = pinv(A^T) · u_cmd`, where `A` is the 4x3 matrix of wheel spin
@@ -130,10 +141,13 @@ x-axis = `-i_r` (points to nadir), y = `i_theta`, z = `-i_h`.
 
 ### 3.1 MEKF Overview
 
-The filter tracks a quaternion for the full attitude and an MRP-scale error
-state for the correction, propagated with gyro rate and a random-walk bias,
-corrected against a vector measurement via the standard EKF gain, then reset
-by folding the corrected small-angle error back into the quaternion. Full
+The filter tracks a quaternion for the full attitude and a small-angle
+(rotation-vector) error state `dtheta` for the correction -- not a modified
+Rodrigues parameter, despite the similarity in spirit -- propagated with
+gyro rate and a random-walk bias, corrected against a vector measurement
+via the standard EKF gain, then reset by folding the corrected error back
+into the quaternion via the exact axis-angle map `delta_q(dtheta) =
+[axis*sin(|dtheta|/2), cos(|dtheta|/2)]`. Full
 equations: Appendix E.
 
 Each vector sensor's measurement is generated as `y = A(q_true) v_N + n`,
@@ -154,14 +168,20 @@ Euclidean-norm 3-sigma gate, a Mahalanobis-distance gate, and an NIS-driven
 soft (inflation) gate.
 
 **Result.** Both hard gates reject the disturbance cleanly (6/6 steps during
-the pulse), but the Mahalanobis gate has a *higher* false-rejection rate
-outside the pulse than the simpler Euclidean gate:
+the pulse), with zero false rejections outside it (0/2081, both gates),
+*provided* the filter's initial covariance is set to its true initial
+attitude error. An under-confident initial covariance relative to the true
+error causes either gate to reject its own first correction and lock out
+every correction after it, independent of which gate is used:
 
 ![Mahalanobis vs Euclidean FDC gate](../attitude_estimation/results/mahalanobis_vs_euclidean_rejection.png)
 
-175/2081 (8.4%) false rejections for the Euclidean gate vs. 272/2081 (13.1%)
-for Mahalanobis. Full per-window error and NIS tables, and the structural
-reason Mahalanobis underperforms here: Appendix B.
+Matched initial covariance: 0/2081 false rejections, both gates. Under an
+under-confident initial covariance (0.5 deg against a true 10 deg error):
+175/2081 (8.4%) for Euclidean vs. 272/2081 (13.1%) for Mahalanobis, the same
+single lockout episode for both, with Mahalanobis's inverse-variance
+weighting extending it slightly longer. Full per-window error and NIS
+tables, and the mechanism: Appendix B.
 
 ### 3.3 Case Study: Persistent Bias and Sensor Redundancy
 
@@ -212,19 +232,24 @@ Full scenario setup: Appendix G.
 **Scenario.** A 50-trial Monte Carlo sweep across four independent
 single-vector-sensor failure-mode tests (calibration bias, ephemeris error,
 MTB contamination, TMI disturbance), each pooling per-step NIS from its own
-clean (undisturbed) filter.
+clean (undisturbed) filter, plus a control case with a direct
+(non-unit-vector) 3D measurement that has no structural null space.
 
-**Result.** Every clean filter's mean NIS sits at ~2.0, consistent with a
-chi-squared(2) bound, not the chi-squared(3) bound a 3-vector measurement
-would suggest:
+**Result.** Every clean unit-vector filter's mean NIS sits at ~2.0,
+consistent with a chi-squared(2) bound, not the chi-squared(3) bound a
+3-vector measurement would suggest -- specifically because a *unit-vector*
+measurement's innovation has only 2 real degrees of freedom, not because
+chi-squared(3) is wrong in general: the control case's mean NIS is 3.013,
+consistent with chi-squared(3), confirming the textbook bound holds
+whenever the measurement is not constrained to a unit vector:
 
 ![NIS Monte Carlo consistency](../attitude_estimation/results/nis_monte_carlo_consistency.png)
 
-Why a single-vector measurement carries only 2 real degrees of freedom:
-Appendix A. Beyond this second-moment check, the innovation sequence should
-also be serially uncorrelated; Appendix A also tests this against a fast
-(31 rpm) unmodeled magnetic disturbance and finds the correlation is not
-removed by the correction loop.
+Why a unit-vector measurement specifically carries only 2 real degrees of
+freedom: Appendix A. Beyond this second-moment check, the innovation
+sequence should also be serially uncorrelated; Appendix A also tests this
+against a fast (31 rpm) unmodeled magnetic disturbance and finds the
+correlation is not removed by the correction loop.
 
 ### 3.6 Consistency Under Model Error
 
@@ -302,11 +327,18 @@ peak marked at each mode switch.*
 ## 6. Conclusion
 
 A from-scratch MEKF/reaction-wheel ADCS stack tests three standard
-assumptions against simulated data; each is shown false under the tested
-conditions: single-vector NIS is chi-squared(2) not (3); Mahalanobis gating
-underperforms a Euclidean gate on this sensor's structure; and single-sensor
-NIS is structurally blind to persistent bias, while two-sensor redundancy
-restores it. Two further consistency checks confirm, rather than overturn,
+assumptions against simulated data; each fails under the tested
+conditions, and each is a known structural or observability-theory result
+rather than a new discovery, demonstrated here concretely rather than
+assumed: unit-vector-sensor NIS is chi-squared(2) not (3), because a unit
+vector carries only 2 real degrees of freedom (a direct, non-unit-vector
+measurement is confirmed chi-squared(3)-consistent by contrast); Mahalanobis
+gating buys nothing over a Euclidean gate once initial covariance honestly
+matches initial error (an under-confident one locks either gate out of
+every correction, independent of gate choice); and single-sensor NIS is
+structurally blind to persistent bias, an expected consequence of the bias
+and the attitude error being unobservable from one vector alone, while
+two-sensor redundancy restores it. Two further consistency checks confirm, rather than overturn,
 established filter theory: a badly-wrong initial attitude always
 re-converges, but the filter's claimed uncertainty is badly wrong along the
 way unless the initial covariance matches the true error; and a consistent
@@ -341,27 +373,42 @@ has rank 2: its null space is exactly the span of `v_hat` itself, since
 *A single-vector measurement's innovation space: 2 observable (tangential)
 directions, 1 structurally null direction along v_hat itself.*
 
-The tangential noise model used throughout this project is `n = eta x
-v_hat`, `eta` small and isotropic; by construction, `n` also has no
-component along `v_hat`. The innovation `y - v_hat_pred` therefore has an
+The tangential noise model used to *generate* the simulated measurement is
+`n = eta x v_hat`, `eta` small and isotropic; by construction, `n` also has
+no component along `v_hat`. The innovation `y - v_hat_pred` therefore has an
 identically-zero component along `v_hat` regardless of the filter's actual
-error, for any run, not just in expectation.
+error, for any run, not just in expectation. The exact covariance of this
+tangential noise model is rank-2: `R_tangent = sigma^2 (I - v_hat v_hat^T)`,
+a projector onto the tangent plane scaled by the sensor's noise variance.
 
-The innovation covariance `S = H P H^T + R` inherits this structure: it is
-rank-deficient along `v_hat` (in the noise-free limit) or has a strongly
-suppressed eigenvalue along it (with R's own null-space contribution). The
-Kalman gain's row along `v_hat` is correspondingly near-zero: the filter
-cannot and does not use the uninformative component of the innovation.
+The filter itself, however, uses the simpler isotropic `R = sigma^2 I`
+(full rank 3), not `R_tangent` -- this is an approximation, not a bug: since
+`H`'s null space already zeroes `P`'s contribution along `v_hat` regardless
+of `R`, and the true innovation has no signal there either, the extra
+(unused) variance `R` assigns to that axis never enters the state update.
+It does, however, keep `S` full-rank (`S = H P H^T + R` is never literally
+singular here; `v_hat^T S v_hat = sigma^2` exactly, not 0) and keeps `S^-1`
+finite everywhere, which is what makes the Mahalanobis statistic computable
+at all without a pseudo-inverse, and is why measured NIS sits near 2 rather
+than exactly 2.000 (Appendix B discusses the consequence for the
+Mahalanobis gate's sensitivity on this axis). The resulting anisotropy is
+one of degree (how much larger the tangential eigenvalues of `S` are than
+the radial one), not of a literal null space in `R` itself.
 
-NIS `d^2 = innovation^T S^-1 innovation`, built from a quantity that only
+NIS `d^2 = innovation^T S^-1 innovation`, built from an innovation that only
 carries 2 real degrees of freedom, is therefore chi-squared(2) in
 expectation (`E[NIS] = 2`), not chi-squared(3). A 50-trial Monte Carlo
 check (Section 3.5) across four independent clean filters confirms this:
 mean NIS 1.992-1.997 per test, all within the chi-squared(2) 95% confidence
 bound for the pooled sample size, not within the chi-squared(3) bound.
 
-This is a structural property of any single-vector attitude measurement, not
-specific to this project's filter implementation.
+This is a structural property of a *unit-vector* attitude measurement
+specifically -- the null space comes from `H = [v_hat x]` and from
+discarding the sensor's raw magnitude at renormalization, not from "a
+magnetometer" or "a vector sensor" in general. A direct (non-unit-vector)
+3D measurement with isotropic noise and no structural null space is
+chi-squared(3)-consistent, as confirmed by a control case with `H = I`:
+mean NIS = 3.013, within the chi-squared(3) 95% bound [2.970, 3.030].
 
 **Innovation whiteness.** NIS checks the innovation's *magnitude*; a
 consistent filter's innovation should also be serially uncorrelated. The
@@ -384,64 +431,137 @@ window. Five filters run identically otherwise: clean (no disturbance), MTB
 with no gate, MTB with a dynamic Euclidean 3-sigma gate
 (`|y - v_hat| > 3*sqrt(trace(S))`, S recomputed from the filter's current P
 every step), MTB with a Mahalanobis gate (`d^2 > chi2.ppf(0.9973, df=3) =
-14.16`), and MTB with an NIS-inflation soft gate.
+14.16`), and MTB with an NIS-inflation soft gate. Initial covariance (`sigma0`)
+is set to match the true 10 deg initial attitude error.
 
 **Error, outside the firing window** (ordinary noise floor, deg):
 
 | | b1 | b2 | b3 |
 |---|---|---|---|
-| Clean | 0.5684 | 0.4597 | 1.1810 |
-| MTB (disturbed) | 0.5913 | 0.4657 | 1.2237 |
+| Clean | 0.7941 | 0.5730 | 1.5561 |
+| MTB (disturbed) | 0.8048 | 0.5730 | 1.5826 |
 
 **Error, during the firing window** (deg):
 
 | | b1 | b2 | b3 |
 |---|---|---|---|
-| Clean | 0.2113 | -0.3372 | 0.6221 |
-| MTB, no gate | -1.5940 | 0.8122 | 3.3032 |
-| MTB, Euclidean gate | 0.1371 | -0.3700 | -0.2352 |
-| MTB, Mahalanobis gate | 0.0799 | -0.1857 | -1.2961 |
+| Clean | 0.2644 | -0.4895 | 1.4278 |
+| MTB, no gate | -1.5278 | 0.6718 | 4.1241 |
+| MTB, Euclidean gate | 0.2173 | -0.6287 | 1.2544 |
+| MTB, Mahalanobis gate | 0.2173 | -0.6287 | 1.2544 |
 
 **NIS, quiet baseline vs. during the pulse:**
 
 | | Quiet | During pulse |
 |---|---|---|
-| Clean | 1.962 | 3.611 |
-| MTB, no gate | 2.006 | 31.493 |
-| MTB, Mahalanobis gate (pre-gate NIS) | 6.567 | 68.254 |
+| Clean | 1.959 | 3.588 |
+| MTB, no gate | 2.004 | 31.173 |
+| MTB, Mahalanobis gate (pre-gate NIS) | 1.959 | 65.922 |
 
-**False-rejection rate outside the pulse:** Euclidean 175/2081 (8.4%);
-Mahalanobis 272/2081 (13.1%). Both gates reject 6/6 pulse steps.
+**False-rejection rate outside the pulse, by gate variant** (matched initial
+covariance throughout; nominal rate is ~0.27% of 2081 = ~5.6 steps):
 
-**Why Mahalanobis underperforms.** `S^-1` weights each direction of the innovation by
-its inverse variance. The direction where `S` is smallest is along `v_hat`
-itself: exactly the direction `H`'s null space removes the state-estimate
-uncertainty's contribution to `S`, leaving only the sensor noise `R`. Mahalanobis
-amplifies ordinary noise on precisely this structurally uninformative axis,
-inflating `d^2` on clean steps and over-triggering the gate. This is
-compounded by a feedback loop shared with the Euclidean gate: a false
-rejection skips `correct()`, so `P` stays inflated, growing the next
-residual (and threshold) together.
+| Gate | Rejected during pulse | False outside pulse |
+|---|---|---|
+| No gate (always corrects) | n/a | n/a |
+| Euclidean, `3*sqrt(tr(S))` | 6/6 | 0/2081 |
+| Mahalanobis, `chi2(df=3)` threshold (14.16) | 6/6 | 0/2081 |
+| Mahalanobis, `chi2(df=2)` threshold (11.83, the true df for this sensor) | 6/6 | 2/2081 |
+| Mahalanobis, innovation projected onto `H`'s 2D row space before `d^2` | 6/6 | 7/2081 |
+| R-inflation (soft gate, 2-sigma trigger) | 6/6 inflated | 6/2081 inflated |
+
+All variants reject the pulse cleanly and sit at or near the nominal ~5.6
+false-alarm count outside it; the spread among them (0, 2, 7) is ordinary
+run-to-run variation at this sample size, not a structural ranking. Tightening
+the Mahalanobis threshold to the correct df=2 value, or projecting the
+innovation onto the 2 directions `H` actually spans, makes no practical
+difference once initial covariance is correct. With a correctly-sized initial
+covariance, gate choice is not what determines false-rejection rate here.
+
+![Mahalanobis vs Euclidean gate comparison](../attitude_estimation/results/mahalanobis_vs_euclidean_rejection.png)
+
+**Initialization sensitivity.** Re-running with an under-confident initial
+covariance (`sigma0 = 0.5` deg against the true 10 deg error) reproduces a
+large false-rejection rate for *both* gates: 175/2081 (8.4%) Euclidean,
+272/2081 (13.1%) Mahalanobis. This is not steady-state gate behavior: it is
+one contiguous lockout episode starting at `t=0` (284 consecutive rejections),
+not a scatter of independent false alarms. An initial covariance too small
+for the true initial error makes the filter's first correction look
+anomalous, so it gets gated out; with no correction applied, the error grows
+instead of shrinking, which gates out the next one too, and so on for
+~1400 s before the drifting estimate and the (unupdated, still-tight)
+covariance happen to realign enough for a correction to pass. The lockout,
+not the choice of gate, produces the inflated rate; both gates trigger it.
+
+The two gates do differ once locked out: Mahalanobis stays locked out longer
+(272 vs. 175 steps) because `S^-1` weights the innovation by its inverse
+variance, and the direction where `S` is smallest is along `v_hat` itself
+(`H`'s null space zeroes the state-estimate uncertainty's contribution to
+`S` there, leaving only the sensor noise `R`: `v_hat^T H P H^T v_hat = 0`
+for any `P`, so this axis is weakly thinner than the tangential ones
+regardless of `P`'s size). The *size* of that gap scales with how much
+larger the tangential variance `H P H^T` is than `R`: here, measured
+directly from the filter's own `S` over the quiet window, the tangential
+eigenvalues are only ~1.29-1.30x the radial one (~1.14x in standard
+deviation) -- a mild anisotropy, not a dramatic one, because this sensor's
+steady-state attitude uncertainty is only comparable to, not much larger
+than, its own measurement noise. During the recovery tail, that mild
+weighting makes Mahalanobis marginally more sensitive to ordinary residual
+noise on this axis than the unweighted Euclidean norm, extending (not
+causing) the shared lockout.
 
 ![Mahalanobis vs Euclidean gate geometry](../attitude_estimation/results/mahalanobis_geometry.png)
 
-*S is anisotropic (thin along v_hat, wide tangentially): an ordinary noise
-sample well inside the Euclidean circle can fall outside the Mahalanobis
-ellipse's narrow axis.*
+*Schematic, not to scale: drawn exaggerated for visual clarity. The actual
+measured ratio in this test is only ~1.14 in standard deviation (~1.3 in
+variance), not the dramatic thin-ellipse-vs-circle difference drawn here.
+`S` is anisotropic (thin along v_hat, wide tangentially) in sign always, but
+its magnitude depends on how large the filter's tangential uncertainty is
+relative to sensor noise.*
 
-**Attempted fixes that did not close the gap.** Correcting the chi-squared
-comparison to the true df=2 threshold (11.83 instead of 14.16) made false
-rejections *worse* (291/2081): it only tightens the cutoff, without
-touching the per-axis `1/S` weighting that causes the amplification.
-Projecting the innovation onto the 2 directions `H` actually spans before
-computing `d^2` (removing the null axis from the statistic entirely) helped
-slightly (282/2081) but still underperformed Euclidean's 175/2081. The
-weakness is structural: inverse-variance weighting amplifies noise on any
-axis where `S` is small, whether that axis is truly uninformative or just
-transiently confident, not a labeling error in the degrees of freedom.
-Decision: keep the Euclidean gate for this sensor.
+**Lockout, isolated** (`init_lockout_test.py`, no MTB disturbance, isolating
+the mechanism above from the MTB case study): the same mismatched
+`sigma0 = 0.5 deg` against a true 10 deg error produces one contiguous
+lockout episode from `t=0`:
+
+| Gate | Episode length | Peak error during lockout |
+|---|---|---|
+| Euclidean | 284 steps (1420 s) | 13.60 deg |
+| Mahalanobis | 381 steps (1905 s) | 13.60 deg |
+
+With a matched `sigma0`, both gates give 0 steps locked out, confirming the
+mechanism is the mismatch, not the gate.
+
+**Two fixes, tested against the same mismatched initialization:**
+
+| Fix | Result |
+|---|---|
+| Gate off for the first `T_acq` seconds, always correct | Any `T_acq >= 100 s` fully prevents the lockout (0 steps, peak error 9.99 deg, i.e. no growth past the initial error) |
+| Force a correction after `K` consecutive rejections | Lockout bounded tightly by `K` itself (`K=1` to to `K=10` steps gives exactly 1 to 10-step lockouts), peak error stays within ~0.3 deg of the initial 10 deg |
+
+Both close the gap. Forced-update-after-`K` is the more robust fix: it
+needs no a-priori estimate of acquisition duration and bounds the
+worst-case lockout length by construction, whereas gate-off-during-
+acquisition requires guessing `T_acq` long enough for the specific initial
+error (a value tuned here, not derived).
+
+**Decision.** Keep the Euclidean gate for this sensor: it costs less to
+compute, needs no matrix inverse, and performs identically to Mahalanobis
+once initialization is correct. The lesson that matters operationally is not
+gate choice; it is sizing the initial covariance honestly, and, failing
+that, bounding the worst case with a forced-update rule rather than letting
+a gate reject indefinitely.
 
 ## Appendix C: Persistent Bias and Cross-Sensor Observability
+
+A single sensor's blindness to its own persistent bias is a known
+observability result, not a new finding: a constant bias and a constant
+attitude offset act identically on a single vector measurement, so no
+estimator, however implemented, can distinguish them from one channel
+alone. What is measured here is the concrete consequence for NIS
+specifically (it stays flat and consistent-looking even as the bias grows
+to 40x the sensor noise) and the quantitative behavior once a second sensor
+is added.
 
 **Setup.** A fixed magnetometer calibration bias (rotation about a fixed
 axis) is held constant from `t=0`, magnitude swept from 0 deg to 20 deg (up
@@ -474,8 +594,12 @@ indicates, so neither residual can be driven to zero simultaneously. This is
 the overdetermined system becoming observable as non-vanishing steady-state
 residual on both channels, not just the biased one.
 
-**Not implemented here, proposed as the correct fix (the fix TRMM implemented
-operationally): cross-calibration via the rotation-invariant dot product.** For any proper
+**Not implemented here, proposed as a correct fix: cross-calibration via the
+rotation-invariant dot product.** (This is a standard attitude-independent
+calibration technique, not a claim about what TRMM itself implemented --
+unlike the MTB, TAM-alignment, and ephemeris-threshold claims elsewhere in
+this report, no page reference backs an attribution to [3] here, so none is
+made.) For any proper
 rotation, the angle between two measured vectors (`v_B1 . v_B2`) equals the
 angle between their known inertial references (`v_N1 . v_N2`), independent of
 attitude. A persistent disagreement between these two angles (rather than
@@ -531,11 +655,16 @@ error and gyro bias error, both reset to zero after every correction.
 
 *MEKF propagate-update-reset cycle, one step per gyro sample.*
 
-**Propagate** (gyro rate `w_meas`, current bias estimate `b`):
+**Propagate** (gyro rate `w_meas`, current bias estimate `b`). `Theta(w_hat,
+dt)` denotes the discrete quaternion propagation matrix (a function of rate
+and time step, `transition()` in code) -- distinct from `Xi(q)` (a function
+of the quaternion alone, `xi()` in code, used only in the additive-EKF
+covariance transform elsewhere in this codebase): the two are not
+interchangeable, and the symbols are kept separate here to avoid the clash:
 
 ```
 w_hat = w_meas - b
-q <- Xi(w_hat, dt) @ q                      (quaternion kinematics, renormalized)
+q <- Theta(w_hat, dt) @ q                   (quaternion kinematics, renormalized)
 
 Phi = [[Phi_rot(w_hat, dt),  -dt*I],
        [0,                    I   ]]

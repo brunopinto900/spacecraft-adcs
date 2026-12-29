@@ -7,8 +7,9 @@ actual test code (not synthetic illustration data):
    textbook df=3 expectation and the actual df=2 bound derived in
    ATTITUDE_ESTIMATION_NOTES.md.
 2. mahalanobis_vs_euclidean_rejection.png -- re-runs
-   magnetometer_mtb_contamination_test.py's single scenario and plots its
-   printed false-rejection counts (Euclidean vs Mahalanobis gate).
+   magnetometer_mtb_contamination_test.py twice (P0 matched to the true
+   initial error, and under-confident) and plots the false-rejection counts
+   for both gates in both cases: gate choice doesn't matter, P0 does.
 3. persistent_bias_redundancy.png -- steady-state NIS vs injected magnetometer
    bias, single-sensor (flat) vs with an added independent sun sensor
    (climbing). Table transcribed from ATTITUDE_ESTIMATION_NOTES.md's
@@ -51,42 +52,70 @@ def plot_nis_consistency():
     means = [results[p][0] for p in picks]
     los = [results[p][1] for p in picks]
     his = [results[p][2] for p in picks]
-    errs = [[m - lo for m, lo in zip(means, los)], [hi - m for m, hi in zip(means, his)]]
 
-    fig, ax = plt.subplots(figsize=(7, 4.5))
+    # control case: direct 3D measurement, H=I, no unit-norm constraint -- should be
+    # chi2(3)-consistent, demonstrating df=2 is specific to unit-vector sensors, not
+    # a general "textbook is wrong" claim.
+    iso_mean, iso_lo, iso_hi, _ = mc.run_isotropic_control(N=50)
+    labels.append("Isotropic control\n(direct 3D, H=I)")
+    means.append(iso_mean)
+    los.append(iso_lo)
+    his.append(iso_hi)
+
+    errs = [[m - lo for m, lo in zip(means, los)], [hi - m for m, hi in zip(means, his)]]
+    colors = ["#4C72B0"] * 4 + ["#55A868"]
+
+    fig, ax = plt.subplots(figsize=(7.5, 4.5))
     x = np.arange(len(labels))
-    ax.bar(x, means, yerr=errs, capsize=5, color="#4C72B0", width=0.5, label="Clean-filter mean NIS (95% CI)")
-    ax.axhline(2.0, color="k", ls="--", lw=1.5, label="df=2 (actual, this project)")
-    ax.axhline(3.0, color="crimson", ls="--", lw=1.5, label="df=3 (textbook, wrong here)")
+    ax.bar(x, means, yerr=errs, capsize=5, color=colors, width=0.5,
+           label="Clean-filter mean NIS (95% CI)")
+    ax.axhline(2.0, color="k", ls="--", lw=1.5, label="df=2 (unit-vector sensors, this project)")
+    ax.axhline(3.0, color="crimson", ls="--", lw=1.5, label="df=3 (textbook; holds for the isotropic control)")
     ax.set_xticks(x)
     ax.set_xticklabels(labels, rotation=15, ha="right")
     ax.set_ylabel("Mean NIS")
-    ax.set_title("Single-vector-sensor NIS consistency: E[NIS]=2, not 3 (N=50 trials/test)")
-    ax.legend(fontsize=9)
+    ax.set_title("E[NIS]=2 for unit-vector sensors specifically, not df=3 in general\n(N=50 trials/case)")
+    ax.legend(fontsize=8)
     fig.tight_layout()
     fig.savefig(os.path.join(RESULTS, "nis_monte_carlo_consistency.png"), dpi=130)
     plt.close(fig)
 
 
 def plot_mahalanobis_vs_euclidean():
-    out = subprocess.run(
-        [sys.executable, "magnetometer_mtb_contamination_test.py"],
-        cwd=os.path.join(HERE, "magnetometer"), capture_output=True, text=True, timeout=120,
-    ).stdout
-    euclid = re.search(r"Euclidean .*?(\d+)/(\d+) false rejections", out)
-    maha = re.search(r"Mahalanobis .*?(\d+)/(\d+) false rejections", out)
-    e_n, e_total = int(euclid.group(1)), int(euclid.group(2))
-    m_n, m_total = int(maha.group(1)), int(maha.group(2))
+    """Runs magnetometer_mtb_contamination_test.py twice: once with sigma0 matched
+    to the true 10 deg initial error (the honest case), once with an under-confident
+    sigma0=0.5 deg (MTB_SIGMA0_DEG env override). Both gates behave identically in
+    both cases -- the comparison that matters is matched vs. under-confident P0, not
+    Euclidean vs. Mahalanobis."""
+    def run(sigma0_deg):
+        env = dict(os.environ, MTB_SIGMA0_DEG=str(sigma0_deg))
+        out = subprocess.run(
+            [sys.executable, "magnetometer_mtb_contamination_test.py"],
+            cwd=os.path.join(HERE, "magnetometer"), capture_output=True, text=True, timeout=120, env=env,
+        ).stdout
+        euclid = re.search(r"Euclidean .*?(\d+)/(\d+) false rejections", out)
+        maha = re.search(r"Mahalanobis .*?(\d+)/(\d+) false rejections", out)
+        e_n, e_total = int(euclid.group(1)), int(euclid.group(2))
+        m_n, m_total = int(maha.group(1)), int(maha.group(2))
+        return 100 * e_n / e_total, 100 * m_n / m_total, e_total
 
-    fig, ax = plt.subplots(figsize=(5.5, 4.5))
-    bars = ax.bar(["Euclidean\n(simple)", "Mahalanobis\n(\"statistically correct\")"],
-                   [100 * e_n / e_total, 100 * m_n / m_total],
-                   color=["#55A868", "#C44E52"])
-    for b, n, total in zip(bars, [e_n, m_n], [e_total, m_total]):
-        ax.text(b.get_x() + b.get_width() / 2, b.get_height() + 0.3,
-                "%d/%d" % (n, total), ha="center", fontsize=10)
+    e_matched, m_matched, total = run(10.0)
+    e_mismatched, m_mismatched, _ = run(0.5)
+
+    fig, ax = plt.subplots(figsize=(6.5, 4.5))
+    x = np.arange(2)
+    width = 0.35
+    bars1 = ax.bar(x - width / 2, [e_matched, e_mismatched], width, label="Euclidean", color="#55A868")
+    bars2 = ax.bar(x + width / 2, [m_matched, m_mismatched], width, label="Mahalanobis", color="#C44E52")
+    for bars in (bars1, bars2):
+        for b in bars:
+            ax.text(b.get_x() + b.get_width() / 2, b.get_height() + 0.3,
+                    "%.1f%%" % b.get_height(), ha="center", fontsize=9)
+    ax.set_xticks(x)
+    ax.set_xticklabels(["P0 matched to true\ninitial error (10°)", "P0 under-confident\n(0.5° vs. true 10°)"])
     ax.set_ylabel("False-rejection rate outside the pulse [%]")
-    ax.set_title("FDC gate comparison,\nsame MTB-contamination disturbance")
+    ax.set_title("Matched P0: no false rejections, either gate.\nMismatched P0: one lockout episode, longer under Mahalanobis.")
+    ax.legend()
     fig.tight_layout()
     fig.savefig(os.path.join(RESULTS, "mahalanobis_vs_euclidean_rejection.png"), dpi=130)
     plt.close(fig)

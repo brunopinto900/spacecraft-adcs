@@ -129,11 +129,16 @@ q_true = np.array([0.0, 0.0, 0.0, 1.0])  # BN = I: body static, aligned with ine
 err_axis = np.array([1.0, 1.0, 1.0]) / np.sqrt(3)
 q_hat0 = quat_mul(delta_q(err_axis * 10 * DEG), q_true)
 
-mekf_clean = MEKF(q_hat0.copy(), sigma0=0.5 * DEG)
-mekf_mtb = MEKF(q_hat0.copy(), sigma0=0.5 * DEG)
-mekf_mtb_fdc = MEKF(q_hat0.copy(), sigma0=0.5 * DEG)
-mekf_mtb_fdc_maha = MEKF(q_hat0.copy(), sigma0=0.5 * DEG)
-mekf_mtb_fdc_inflate = MEKF(q_hat0.copy(), sigma0=0.5 * DEG)
+# sigma0 matches the actual 10 deg initial error by default -- an under-confident
+# P0 (e.g. 0.5 deg against a real 10 deg error, set via MTB_SIGMA0_DEG) causes the
+# filter to reject its own first correction and never recover, a failure mode
+# shared by both gates and orthogonal to which one is used (see Appendix B).
+SIGMA0 = float(os.environ.get("MTB_SIGMA0_DEG", "10.0")) * DEG
+mekf_clean = MEKF(q_hat0.copy(), sigma0=SIGMA0)
+mekf_mtb = MEKF(q_hat0.copy(), sigma0=SIGMA0)
+mekf_mtb_fdc = MEKF(q_hat0.copy(), sigma0=SIGMA0)
+mekf_mtb_fdc_maha = MEKF(q_hat0.copy(), sigma0=SIGMA0)
+mekf_mtb_fdc_inflate = MEKF(q_hat0.copy(), sigma0=SIGMA0)
 
 dt = 5.0
 n_steps = int(2 * period / dt)
@@ -395,8 +400,8 @@ def run_trial(seed):
     pulse-window per-step NIS for both filters."""
     q_true = np.array([0.0, 0.0, 0.0, 1.0])
     q_hat0 = quat_mul(delta_q(err_axis * 10 * DEG), q_true)
-    mekf_clean = MEKF(q_hat0.copy(), sigma0=0.5 * DEG)
-    mekf_mtb = MEKF(q_hat0.copy(), sigma0=0.5 * DEG)
+    mekf_clean = MEKF(q_hat0.copy(), sigma0=10.0 * DEG)
+    mekf_mtb = MEKF(q_hat0.copy(), sigma0=10.0 * DEG)
     rng = np.random.default_rng(seed)
 
     t_hist = np.zeros(n_steps + 1)
