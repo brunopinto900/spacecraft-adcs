@@ -111,7 +111,3 @@ Everything is simulated. The magnetic field is a tilted dipole, the orbit is cir
 ## Credits
 
 Failure scenarios are modeled after S. F. Andrews and S. Bilanow, "Recent Flight Results of the TRMM Kalman Filter," NASA Goddard Space Flight Center ([NTRS 20020087949](https://ntrs.nasa.gov/citations/20020087949)).
-
-## License
-
-MIT. Add a `LICENSE` file.
