@@ -62,7 +62,7 @@ not hand-plotted:
 ## The MEKF, briefly
 
 The filter tracks a quaternion for the full (large) attitude, and treats the
-*error* between true and estimated attitude as a small 3-vector (MRP) instead --
+*error* between true and estimated attitude as a small 3-vector (MRP) instead:
 well-behaved near zero, no normalization constraint to fight in the Kalman math.
 Each step: **propagate** the quaternion with gyro-measured rate (plus a
 random-walk bias state), **predict** the error covariance forward, **update**
