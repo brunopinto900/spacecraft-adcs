@@ -35,15 +35,15 @@ bias is indistinguishable from an attitude offset, while a second
 independent sensor makes it visible in the NIS. The first and third are
 known results.
 
-Three further findings come from the failure scenarios. During an
-Earth-sensor dropout on a nadir-pointing spacecraft, the nadir axis has a
-large error (std $2.2^\circ$ at dropout end, against $0.1^\circ$ on the
-other two axes) that is still spread over $1.7^\circ$ at the end of the
-run. A filter with an overconfident initial covariance recovers its
-attitude but reports an uncertainty that is wrong by orders of magnitude
-(NEES about 6100 against an expected 3). The large false-rejection counts
-in the gate comparison came from an overconfident initial covariance: the
-first correction is rejected, and in the isolated test the filter then
+Further results come from the failure scenarios: during an Earth-sensor
+dropout on a nadir-pointing spacecraft, the nadir axis has a large error
+(std $2.2^\circ$ at dropout end, against $0.1^\circ$ on the other two
+axes) that is still spread over $1.7^\circ$ at the end of the run; a
+filter with an overconfident initial covariance recovers its attitude but
+reports an uncertainty that is wrong by orders of magnitude (NEES about
+6100 against an expected 3); and the large false-rejection counts in the
+gate comparison came from an overconfident initial covariance, where the
+first correction is rejected and, in the isolated test, the filter then
 rejects 284 consecutive steps.
 \end{abstract}
 
@@ -77,12 +77,12 @@ This work makes three primary contributions:
     with two.
 \end{enumerate}
 
-Two more results confirm standard filter-consistency theory. A badly wrong
+Further results confirm standard filter-consistency theory: a badly wrong
 initial attitude is always recovered, but its covariance understates the
-real error during recovery unless $P_0$ matches the initial error. And a
-consistent NIS does not mean the innovation is white: a fast unmodeled
-disturbance (the 31~rpm instrument) leaves its autocorrelation in the
-residual.
+real error during recovery unless $P_0$ matches the initial error; and a
+consistent NIS does not mean the innovation is white, since a fast
+unmodeled disturbance (the 31~rpm instrument) leaves its autocorrelation
+in the residual.
 
 Derivations and per-test results are in the appendices.
 

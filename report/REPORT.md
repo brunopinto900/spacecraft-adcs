@@ -6,7 +6,7 @@ A closed-loop spacecraft Attitude Determination and Control System is built and 
 
 The study tests three common assumptions about this kind of filter. First, the innovation of a single unit-vector sensor is not chi-squared with 3 degrees of freedom. Its dof is the rank of the true innovation covariance, which is 2 here, and the measured mean NIS is about 2.0, against 3.0 for a raw 3-D measurement. Second, a Mahalanobis gate has no detection advantage over a Euclidean gate: at matched false-alarm rate their ROC curves are indistinguishable for contamination from 0.5 to 20 times the sensor noise. Third, a single sensor cannot detect its own persistent bias, because the bias is indistinguishable from an attitude offset, while a second independent sensor makes it visible in the NIS. The first and third are known results. 
 
-Three further findings come from the failure scenarios. During an Earth-sensor dropout on a nadir-pointing spacecraft, the nadir axis has a large error (std 2.2° at dropout end, against 0.1° on the other two axes) that is still spread over 1.7° at the end of the run. A filter with an overconfident initial covariance recovers its attitude but reports an uncertainty that is wrong by orders of magnitude (NEES about 6100 against an expected 3). The large false-rejection counts in the gate comparison came from an overconfident initial covariance: the first correction is rejected, and in the isolated test the filter then rejects 284 consecutive steps.
+Further results come from the failure scenarios: during an Earth-sensor dropout on a nadir-pointing spacecraft, the nadir axis has a large error (std 2.2° at dropout end, against 0.1° on the other two axes) that is still spread over 1.7° at the end of the run; a filter with an overconfident initial covariance recovers its attitude but reports an uncertainty that is wrong by orders of magnitude (NEES about 6100 against an expected 3); and the large false-rejection counts in the gate comparison came from an overconfident initial covariance, where the first correction is rejected and, in the isolated test, the filter then rejects 284 consecutive steps.
 
 ## 1. Introduction
 
@@ -27,7 +27,7 @@ This work makes three primary contributions:
 3. A single sensor cannot detect its own constant bias; a second, independent
    sensor can, because the problem only becomes overdetermined with two.
 
-Two more results confirm standard filter-consistency theory. A badly wrong initial attitude is always recovered, but its covariance understates the real error during recovery unless P₀ matches the initial error. And a consistent NIS does not mean the innovation is white: a fast unmodeled disturbance (the 31 rpm instrument) leaves its autocorrelation in the residual.
+Further results confirm standard filter-consistency theory: a badly wrong initial attitude is always recovered, but its covariance understates the real error during recovery unless P₀ matches the initial error; and a consistent NIS does not mean the innovation is white, since a fast unmodeled disturbance (the 31 rpm instrument) leaves its autocorrelation in the residual.
 
 Derivations and per-test results are in the appendices.
 

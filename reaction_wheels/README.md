@@ -1,6 +1,6 @@
 # Spacecraft Attitude Control with Reaction Wheels
 
-A comprehensive simulation of smallsat-class attitude control using a pyramid configuration of reaction wheels. This project demonstrates cascaded attitude control, reaction wheel saturation handling, and fault tolerance. Spacecraft mass/inertia and reaction-wheel sizing are shared with the `attitude_estimation/` subproject via the repo-root `spacecraft_params.py` -- see its docstring for why.
+A simulation of smallsat-class attitude control using a pyramid configuration of reaction wheels. This project demonstrates cascaded attitude control, reaction wheel saturation handling, and fault tolerance. Spacecraft mass/inertia and reaction-wheel sizing are shared with the `attitude_estimation/` subproject via the repo-root `spacecraft_params.py`; see its docstring for why.
 
 ![Reaction wheel maneuver demo](media/cubesat_sim.gif)
 
@@ -12,7 +12,6 @@ A comprehensive simulation of smallsat-class attitude control using a pyramid co
 - **Reaction wheel saturation handling** with speed and torque limits
 - **Fault tolerance simulation** demonstrating control performance during wheel failure
 - **Real-time 3D visualization** with animated spacecraft orientation and telemetry plots
-- **Modular code architecture** for easy modification and extension
 
 ## Requirements
 
@@ -89,7 +88,7 @@ This will:
 
 ### Customizing the Simulation
 
-Edit `config.py` to modify simulation parameters -- example edits, shown as
+Edit `config.py` to modify simulation parameters; example edits, shown as
 default `->` changed:
 
 ```python
